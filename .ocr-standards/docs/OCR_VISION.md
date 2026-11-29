@@ -22,6 +22,11 @@ A simultaneous geographic experiment and a sustainable business.
 - The experiment proves the methodology.
 - The methodology gives hyperlocal economies the tools to push back.
 
+**Who the experiment serves.** The infrastructure is built so the academic community can use it as a privacy-based control for social-science behavioral data collection: the same event containers, run the same way in different places, with privacy designed in from the start (owner, 2026-11-28).
+
+- Research does not steer product design. Researchers are consulted only when someone asks them for perspective (owner, 2026-11-28).
+- Research access is not built yet. Before any is offered, it has to meet the privacy invariants (§6.2), go through the data-edges register, and get the owner's decision.
+
 ---
 
 ## 3. End state
@@ -275,6 +280,7 @@ Full doctrine: `LOCKED_NCR_Methodology_v1.3`.
 ---
 
 *Last updated: 2026-04-14 (v2 — code-matched rewrite. Architecture mirrors `ourSharedEvents/tests/e2e/0-architecture/`. Earlier inventions removed.)*
+*Edited 2026-11-28: §2 adds who the experiment serves (academic control for privacy-based social-science data; research does not steer product design). Awaiting human review.*
 *Edited 2026-11-24: OW is the named, plant-your-flag side; solo or team profiles; scan to vote (OSE ADR-040 decision 12); music behind a switch (OCR-229). Awaiting human review.*
 *Owner: Matt*
 *Status: DRAFT — awaiting review. Source-of-truth version remains `OCR_VISION.md`.*
