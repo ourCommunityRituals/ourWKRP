@@ -110,6 +110,8 @@ describe('every launch route has an authorization rule', () => {
   });
 });
 
+const TEST_ADMIN_TOKEN = 'launch-authorization-test-admin-token';
+
 describe('authorization on the launch routes', () => {
   let rig: Rig;
   let ada: { cookie: string; id: string };
@@ -117,6 +119,9 @@ describe('authorization on the launch routes', () => {
 
   beforeAll(async () => {
     rig = await startRig();
+    // Run as launch runs: music off, and an admin secret set, so a 401 on an
+    // admin route comes from the credential check and not from a missing secret.
+    Object.assign(rig.env, { MUSIC_ENABLED: 'off', WKRP_ADMIN_TOKEN: TEST_ADMIN_TOKEN });
     ada = await register(rig, 'Ada Rule', 'contributor');
     bo = await register(rig, 'Bo Rule', 'contributor');
   });
@@ -134,6 +139,14 @@ describe('authorization on the launch routes', () => {
 
   it.each(byRule('ADMIN'))('%s %s is 401 with no admin token', async (m, p) => {
     expect((await send(rig, m, concrete(p))).status).toBe(401);
+  });
+
+  it.each(byRule('ADMIN'))('%s %s is 401 with a wrong admin token', async (m, p) => {
+    expect((await send(rig, m, concrete(p), { Authorization: 'Bearer not-the-admin-token' })).status).toBe(401);
+  });
+
+  it.each(byRule('ADMIN'))('%s %s gets past the token check with the right admin token', async (m, p) => {
+    expect((await send(rig, m, concrete(p), { Authorization: `Bearer ${TEST_ADMIN_TOKEN}` })).status).not.toBe(401);
   });
 
   it.each(byRule('ADMIN'))('%s %s is not opened by a signed-in person\'s own session', async (m, p) => {
