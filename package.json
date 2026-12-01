@@ -87,6 +87,7 @@
     "wrangler": "^4.145.0"
   },
   "dependencies": {
+    "@ocr/signals": "file:../packages/signals",
     "@ocr/ui": "file:../packages/ui",
     "zod": "^4.3.6"
   }
