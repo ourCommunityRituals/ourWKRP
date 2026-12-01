@@ -52,6 +52,7 @@ export const MUTATION_EXCLUDED_SPECS = [
   'tests/security/playback-authority.test.ts',
   'tests/contract/playback-contract.test.ts',
   'tests/integration/profile-layout.test.ts',
+  'tests/integration/launch-authorization.test.ts',
 ];
 
 /**
