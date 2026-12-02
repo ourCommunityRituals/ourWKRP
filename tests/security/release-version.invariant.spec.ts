@@ -146,3 +146,34 @@ describe('12F wiring in ci.yml and wrangler.toml', () => {
     expect(observabilityOn(text)).toBe(false);
   });
 });
+
+// The stamp says which env CI meant; /health's env field says which env the Worker
+// really runs as (WORKER_ENV drives cookie policy). The smoke checks both.
+const SMOKE_TEXT = readFileSync(join(ROOT, 'scripts/smoke.mjs'), 'utf8');
+export function smokeChecksRealEnv(text: string): string[] {
+  const out: string[] = [];
+  const map = text.match(/const ENV_NAMES = \{([^}]*)\}/);
+  if (!map) out.push('no ENV_NAMES map');
+  else {
+    if (!/stg:\s*'staging'/.test(map[1])) out.push('stg does not map to staging');
+    if (!/prod:\s*'production'/.test(map[1])) out.push('prod does not map to production');
+  }
+  if (!/assert\(body\.env === wantEnv\b/.test(text)) out.push('the smoke does not assert /health env');
+  if (!/const wantEnv = ENV_NAMES\[process\.env\.EXPECT_ENV\]/.test(text)) out.push('wantEnv is not taken from EXPECT_ENV');
+  return out;
+}
+
+describe('the smoke checks the env the Worker runs as', () => {
+  it('the real smoke.mjs does', () => {
+    expect(smokeChecksRealEnv(SMOKE_TEXT)).toEqual([]);
+  });
+
+  it.each([
+    ['the env assert is removed', SMOKE_TEXT.replace(/assert\(body\.env === wantEnv[^\n]*\n/, '')],
+    ['prod maps to staging', SMOKE_TEXT.replace("prod: 'production'", "prod: 'staging'")],
+    ['wantEnv is hard-coded', SMOKE_TEXT.replace('const wantEnv = ENV_NAMES[process.env.EXPECT_ENV]', "const wantEnv = 'staging'")],
+  ])('planted: %s is caught', (_n, text) => {
+    expect(text).not.toBe(SMOKE_TEXT);
+    expect(smokeChecksRealEnv(text).length).toBeGreaterThan(0);
+  });
+});

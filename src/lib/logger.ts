@@ -29,7 +29,22 @@ export const REDACT_KEYS = new Set([
  * Exported so durable sinks (e.g. the audit trail) share one redaction source
  * of truth with the log pipeline — anything safe to log is safe to persist.
  */
+/**
+ * KV key prefixes whose last segment is itself a credential (a session bearer
+ * token or an OAuth state value). The prefix stays so logs still say which kind
+ * of key was touched; the credential part is replaced.
+ */
+export const CREDENTIAL_KEY_PREFIXES = ['wkrp:session:', 'wkrp:auth:'];
+
+function maskCredentialKey(value: string): string {
+  for (const prefix of CREDENTIAL_KEY_PREFIXES) {
+    if (value.startsWith(prefix) && value.length > prefix.length) return `${prefix}[redacted]`;
+  }
+  return value;
+}
+
 export function redact(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') return maskCredentialKey(value);
   if (depth > 6 || value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   const out: Record<string, unknown> = {};
