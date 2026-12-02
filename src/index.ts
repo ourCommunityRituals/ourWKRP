@@ -23,10 +23,13 @@ export default {
       return await route(request, env);
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
+      // Origin and path only: a query string can carry credentials (the OAuth callback's
+      // code and state), and this line goes to retained Workers Logs.
+      const { origin, pathname } = new URL(request.url);
       console.error(JSON.stringify({
         type: 'UNHANDLED_ERROR',
         error,
-        url: request.url,
+        url: `${origin}${pathname}`,
         method: request.method,
         timestamp: new Date().toISOString(),
       }));

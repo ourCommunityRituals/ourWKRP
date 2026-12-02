@@ -105,3 +105,39 @@ describe('logger redaction: names and usernames', () => {
     expect(personal.filter((k) => !REDACT_KEYS.has(k.toLowerCase()))).toEqual([]);
   });
 });
+
+describe('logger masks credential-bearing KV keys', () => {
+  it('masks the token in a session key but keeps the prefix', () => {
+    const out = captureLog(() => log('KV_HIT', { key: 'wkrp:session:tok-abc123' }));
+    expect(out.key).toBe('wkrp:session:[redacted]');
+    expect(JSON.stringify(out)).not.toContain('tok-abc123');
+  });
+
+  it('masks the state value in an auth key', () => {
+    const out = captureLog(() => log('KV_WRITE', { key: 'wkrp:auth:state-xyz', ttl: 600 }));
+    expect(out.key).toBe('wkrp:auth:[redacted]');
+    expect(out.ttl).toBe(600);
+  });
+
+  it('masks credential keys nested in arrays and error context', () => {
+    const out = captureError(() => logError('KV_FAIL', new Error('boom'), { keys: ['wkrp:session:tok-1'] }));
+    expect(out.keys).toEqual(['wkrp:session:[redacted]']);
+  });
+
+  it('leaves keys that hold only opaque ids alone', () => {
+    const out = captureLog(() => log('KV_HIT', { key: 'wkrp:session_index:contrib-9' }));
+    expect(out.key).toBe('wkrp:session_index:contrib-9');
+  });
+
+  it('planted fault: a session token logged through kv-storage never reaches the log line', async () => {
+    const { storeSession, getSession } = await import('../../src/lib/kv-storage');
+    const kv = { put: async () => {}, get: async () => null } as unknown as KVNamespace;
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await storeSession(kv, 'tok-planted-777', { contributorId: 'c1' } as never);
+    await getSession(kv, 'tok-planted-777');
+    const lines = spy.mock.calls.map((c) => String(c[0])).join('\n');
+    spy.mockRestore();
+    expect(lines).toContain('wkrp:session:[redacted]');
+    expect(lines).not.toContain('tok-planted-777');
+  });
+});
