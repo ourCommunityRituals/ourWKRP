@@ -562,8 +562,13 @@ jobs:
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_STG }}
 
+      # 12F-V/X: the version names this commit (stg-<sha>-<date>), so /health says what runs
+      # and the smoke below can prove the deploy took. Set per deploy, not in wrangler.toml.
       - name: Deploy to Staging
-        run: doppler run -- bash scripts/ci/wrangler-ci.sh stg deploy
+        run: |
+          VERSION="$(node scripts/ci/release-version.mjs stamp stg "$GITHUB_SHA")"
+          echo "Deploying $VERSION"
+          doppler run -- bash scripts/ci/wrangler-ci.sh stg deploy --var "WORKER_VERSION:$VERSION"
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_STG }}
 
@@ -574,6 +579,9 @@ jobs:
       # it only touches the public URL.
       - name: Smoke — prove controls are live (staging)
         run: npm run smoke:staging
+        env:
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_ENV: stg
 
       # OW-203: the contract against a DEPLOYED Worker, not a local one.
       # test:bruno runs the same collection against `wrangler dev`, which mocks
@@ -649,9 +657,15 @@ jobs:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_PRD }}
 
       - name: Deploy to Production
-        run: doppler run -- bash scripts/ci/wrangler-ci.sh prd deploy --env production
+        run: |
+          VERSION="$(node scripts/ci/release-version.mjs stamp prod "$GITHUB_SHA")"
+          echo "Deploying $VERSION"
+          doppler run -- bash scripts/ci/wrangler-ci.sh prd deploy --env production --var "WORKER_VERSION:$VERSION"
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_PRD }}
 
       - name: Smoke — prove controls are live (production)
         run: npm run smoke:prod
+        env:
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_ENV: prod
