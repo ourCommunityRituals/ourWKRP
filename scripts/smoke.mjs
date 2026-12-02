@@ -56,6 +56,8 @@ const check = async (name, fn) => {
   }
 };
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+// Release stamp env label -> the WORKER_ENV value /health reports.
+const ENV_NAMES = { stg: 'staging', prod: 'production' };
 
 // 12F-V/X: after a CI deploy, EXPECT_SHA (and EXPECT_ENV) say which commit should now be live.
 // A deploy that kept the old Worker, or reached the other environment, fails here.
@@ -66,6 +68,12 @@ if (process.env.EXPECT_SHA) {
     const body = await res.json();
     assert(versionMatches(body.version, process.env.EXPECT_SHA, process.env.EXPECT_ENV || undefined),
       `health.version = "${body.version}", expected ${process.env.EXPECT_ENV || 'an env'}-${String(process.env.EXPECT_SHA).slice(0, 7)}-<date>`);
+    // The stamp names the env CI meant; WORKER_ENV is the env the Worker runs as
+    // (it drives cookie policy). Both must agree.
+    const wantEnv = ENV_NAMES[process.env.EXPECT_ENV];
+    if (wantEnv) {
+      assert(body.env === wantEnv, `health.env = "${body.env}", expected "${wantEnv}" for ${process.env.EXPECT_ENV}`);
+    }
   });
 }
 
