@@ -24,6 +24,8 @@
  *   node scripts/smoke.mjs https://host     (URL as first arg)
  *   BASE_URL=https://host npm run smoke      (URL via env)
  */
+import { versionMatches } from './ci/release-version.mjs';
+
 const BASE = (process.env.BASE_URL || process.argv[2] || '').replace(/\/$/, '');
 if (!BASE) {
   console.error('✗ A base URL is required: `npm run smoke:staging`, `node scripts/smoke.mjs https://host`, or BASE_URL=https://host npm run smoke');
@@ -54,6 +56,18 @@ const check = async (name, fn) => {
   }
 };
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+// 12F-V/X: after a CI deploy, EXPECT_SHA (and EXPECT_ENV) say which commit should now be live.
+// A deploy that kept the old Worker, or reached the other environment, fails here.
+if (process.env.EXPECT_SHA) {
+  await check('the deployed version is this commit', async () => {
+    const res = await fetch(`${BASE}/health`);
+    assert(res.status === 200, `GET /health -> ${res.status}`);
+    const body = await res.json();
+    assert(versionMatches(body.version, process.env.EXPECT_SHA, process.env.EXPECT_ENV || undefined),
+      `health.version = "${body.version}", expected ${process.env.EXPECT_ENV || 'an env'}-${String(process.env.EXPECT_SHA).slice(0, 7)}-<date>`);
+  });
+}
 
 await check('rate-limiter reports a live backend (kv or durable)', async () => {
   // KV is the launch backend (OW-78 CCR); the atomic Durable Object is a deferred
