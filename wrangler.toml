@@ -80,6 +80,14 @@ routes = [
 ]
 workers_dev = false
 
+# 12F-XI: keep the Worker's console output (JSON lines from src/lib/logger.ts) in Workers
+# Logs, so a log line outlives the request. Top-level observability is inheritable, so
+# env.production gets it too. Takes effect at the next deploy, which only CI makes after
+# a merge to main.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 # Import HTML templates as text strings
 [[rules]]
 type = "Text"
