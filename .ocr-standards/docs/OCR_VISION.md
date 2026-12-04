@@ -192,6 +192,10 @@ The design system has one home: `@ocr/ui` in the hub monorepo (`ourCommunityRitu
 - **Contrast is guaranteed for the token pairs.** Every text role clears AA on every ground in both themes and every brand, and the hub stylesheet holds a 13px text floor. Spoke-authored CSS is held to these only as far as the check above measures it.
 - **Products differ by brand, not by system.** Each product's look is a registered `[data-brand]` theme (OSE's CARTO blue is the base; OW is amber). Brands repaint chrome only: status colours and UEC never re-theme.
 
+### 6.8 Messaging (decided 2026-12-04, not built)
+
+No product sends email, text or push today. When one does, it follows `docs/standards/OCR_STANDARD_messaging.md` (owner decision 2026-12-04): nothing is ever sent through anonymous participation, only to named people who opted in on the named side; one-to-one email goes through Cloudflare Email Sending, and opt-in broadcasts through Resend, each approved by a person. The code is one shared hub package (`data-edges.yaml` C3); each product keeps its own contact list. The detailed rules live in the standard, not here.
+
 ---
 
 ## 7. Product registry
