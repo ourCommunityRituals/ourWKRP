@@ -129,9 +129,11 @@ export const CLOSE_ATTEMPTS = 2;
  * Close a song's vote on OurSharedEvents. A try that gets no answer, or a 5xx,
  * is sent once more; a refusal (4xx) is not, because a second try would be
  * refused the same way. Returns true only when OurSharedEvents answered 200.
- * A close that never lands is logged as OSE_VOTE_CLOSE_FAILED (a status and a
- * try count only) and the DJ's request goes on: the song then stays open there
- * until the host closes it or the set is made final.
+ * A close that is not acknowledged is logged as OSE_VOTE_CLOSE_FAILED (a status
+ * and a try count only) and the DJ's request goes on. No answer does not say
+ * what state the song is in there. OurSharedEvents ends each song's window by
+ * itself, and today it refuses a close of one song with 409 (its windows run
+ * their full length), so false is the usual answer and not an outage.
  */
 export async function closeSongVote(
   env: VoteLinkEnv,
