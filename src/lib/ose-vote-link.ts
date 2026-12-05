@@ -122,18 +122,36 @@ export async function openSongVote(
   return id;
 }
 
-/** Close a song's vote on OurSharedEvents. Best effort: a failure is logged and ignored. */
+/** How many times a close is sent before it is given up: the first try and one more. */
+export const CLOSE_ATTEMPTS = 2;
+
+/**
+ * Close a song's vote on OurSharedEvents. A try that gets no answer, or a 5xx,
+ * is sent once more; a refusal (4xx) is not, because a second try would be
+ * refused the same way. Returns true only when OurSharedEvents answered 200.
+ * A close that is not acknowledged is logged as OSE_VOTE_CLOSE_FAILED (a status
+ * and a try count only) and the DJ's request goes on. No answer does not say
+ * what state the song is in there. OurSharedEvents ends each song's window by
+ * itself, and today it refuses a close of one song with 409 (its windows run
+ * their full length), so false is the usual answer and not an outage.
+ */
 export async function closeSongVote(
   env: VoteLinkEnv,
   oseEventId: string | null,
   objectId: string | null
-): Promise<void> {
-  if (!voteLinkEnabled(env) || !oseEventId || !EVENT_ID.test(oseEventId)) return;
-  if (!objectId || !OBJECT_ID.test(objectId)) return;
-  const res = await post(
-    env,
-    votablesPath(env, oseEventId, `/objects/${encodeURIComponent(objectId)}/close`),
-    {}
-  );
-  if (!res || res.status !== 200) warn('close', res?.status ?? null);
+): Promise<boolean> {
+  if (!voteLinkEnabled(env) || !oseEventId || !EVENT_ID.test(oseEventId)) return false;
+  if (!objectId || !OBJECT_ID.test(objectId)) return false;
+  const url = votablesPath(env, oseEventId, `/objects/${encodeURIComponent(objectId)}/close`);
+  let status: number | null = null;
+  let tries = 0;
+  while (tries < CLOSE_ATTEMPTS) {
+    tries += 1;
+    const res = await post(env, url, {});
+    status = res?.status ?? null;
+    if (status === 200) return true;
+    if (status !== null && status < 500) break;
+  }
+  log('OSE_VOTE_CLOSE_FAILED', { status, tries });
+  return false;
 }
