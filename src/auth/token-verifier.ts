@@ -109,7 +109,7 @@ async function verifySignature(jwk: JsonWebKey, signingInput: string, sig: Uint8
       false,
       ['verify']
     );
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, sig, new TextEncoder().encode(signingInput));
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, sig as BufferSource, new TextEncoder().encode(signingInput));
   } catch {
     return false;
   }
