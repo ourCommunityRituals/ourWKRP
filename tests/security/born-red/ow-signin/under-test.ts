@@ -16,13 +16,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const notBuilt = () => ({ ok: false as const, rule: 'not_built' });
 
-export async function verifyToken(_token: string, _ctx: any): Promise<any> {
-  return notBuilt();
-}
-
-export async function loadProductionKeySet(_side: 'ow' | 'ose'): Promise<any> {
-  return notBuilt();
-}
+export { verifyToken } from '../../../../src/auth/token-verifier';
+export { loadProductionKeySet } from '../../../../src/auth/token-keys';
 
 // Any property read gives another stub; any call answers not_built; awaiting is safe.
 function deepStub(): any {

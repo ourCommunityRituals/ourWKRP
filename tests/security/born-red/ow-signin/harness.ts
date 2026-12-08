@@ -3,13 +3,7 @@ import { expect, describe } from 'vitest';
 import { createHash, randomBytes } from 'node:crypto';
 import { createIdentityService } from './under-test';
 
-/**
- * The switch. Born red on purpose: with RED_FIRST unset these suites are
- * skipped and nothing in CI changes; with RED_FIRST=1 they run and fail on the
- * assertions. The build removes this switch in the same PR as the code.
- */
-export const RED_FIRST = process.env.RED_FIRST === '1';
-export const redDescribe: typeof describe = (RED_FIRST ? describe : describe.skip) as typeof describe;
+export const redDescribe: typeof describe = describe;
 
 export const NOW = 1_800_000_000;
 
