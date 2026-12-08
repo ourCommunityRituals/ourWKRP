@@ -29,7 +29,6 @@
     "test:integration": "vitest run tests/integration",
     "test:contract": "vitest run tests/contract",
     "test:security": "vitest run tests/security",
-    "test:red": "RED_FIRST=1 vitest run -c vitest.red.config.ts",
     "test:fuzz": "vitest run tests/fuzz",
     "test:mutation": "stryker run",
     "test:mutation:schemas": "stryker run stryker.schemas.conf.mjs",
