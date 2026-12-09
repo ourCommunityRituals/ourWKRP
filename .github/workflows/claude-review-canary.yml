@@ -78,7 +78,7 @@ jobs:
       - name: Run the reviewer on the canary fixtures
         id: canary
         continue-on-error: true # the judge below decides; a failed run is judged a fail
-        uses: anthropics/claude-code-action@f431adaf77e0fecf918431e75a2b5b45b85af002 # v1
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1
         with:
           # Workload identity federation: no stored key (OSE-1109).
           anthropic_federation_rule_id: ${{ vars.ANTHROPIC_WIF_RULE_MAIN }}
