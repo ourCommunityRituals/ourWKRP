@@ -26,7 +26,7 @@ export async function handleLogout(request: Request, env: Env): Promise<Response
         { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } },
       );
     }
-    log('LOGOUT', { token: token.substring(0, 8) + '...' });
+    log('LOGOUT', {});
     await recordAudit(env, request, {
       action: 'auth.logout', resourceType: 'session', outcome: 'success', actorId: null,
     });
