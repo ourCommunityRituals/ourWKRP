@@ -82,6 +82,22 @@ async function sessionWorks(res: Response): Promise<boolean> {
   return me.status === 200;
 }
 
+
+/** The log lines a run writes, one string. */
+async function logOf(run: () => Promise<unknown>): Promise<string> {
+  const logged: string[] = [];
+  const spy = (...a: unknown[]) => void logged.push(a.map(String).join(' '));
+  const orig = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  console.log = console.info = console.warn = console.error = spy;
+  try {
+    await run();
+  } finally {
+    Object.assign(console, orig);
+  }
+  return logged.join('\n');
+}
+const leftoverKeys = async () => (await realKv.list({ prefix: 'wkrp:session' })).keys.map((k) => k.name);
+
 describe('sign-up under stock conditions', () => {
   it('R1 a burst of 15 sign-ups with the same name: no 5xx, and every account is whole', async () => {
     const answers = await atOnce(15, () => signUp('Burst Name'));
@@ -185,6 +201,78 @@ describe('sign-up under stock conditions', () => {
     const all = logged.join('\n');
     expect.soft(all, 'the name must not reach the log').not.toContain('Secret Name 12345');
     expect.soft(all, 'the injected error text must not reach the log').not.toContain('injected KV put failure');
+  });
+
+  it('R9 a failed sign-up says so plainly: the 503 body, its headers, and no session or index key left behind', async () => {
+    dbFaults.failBatch = true;
+    const before = await leftoverKeys();
+    let res: Response | undefined;
+    const logged = await logOf(async () => {
+      res = await signUp('Plain Answer');
+    });
+    dbFaults.failBatch = false;
+    expect.soft(res!.status).toBe(503);
+    expect.soft(res!.headers.get('Retry-After'), 'tells the client to retry').toBe('1');
+    expect.soft(res!.headers.get('Content-Type')).toBe('application/json');
+    expect.soft(await res!.json()).toEqual({
+      ok: false,
+      code: 'SESSION_UNAVAILABLE',
+      error: 'We could not finish signing you up. Nothing was saved. Please try again.',
+    });
+    expect.soft((await leftoverKeys()).filter((k) => !before.includes(k)), 'the session and its index are removed').toEqual([]);
+    expect.soft(logged, 'the failure is logged with the error class').toMatch(/REGISTER_FAILED[^\n]*"error":"Error"/);
+    expect.soft(logged, 'and with the account id').toMatch(/REGISTER_FAILED[^\n]*"id":"[0-9a-f-]{36}"/);
+  });
+
+  it('R10 when the cleanup also fails, that is logged with the id', async () => {
+    dbFaults.failBatch = true;
+    const saved = rig.env;
+    rig.env = {
+      ...rig.env,
+      WKRP_KV: new Proxy(rig.env.WKRP_KV, {
+        get(target, prop, receiver) {
+          if (prop === 'delete') return async () => { throw new Error('injected KV delete failure'); };
+          const v = Reflect.get(target, prop, receiver);
+          return typeof v === 'function' ? v.bind(target) : v;
+        },
+      }),
+    };
+    let logged = '';
+    try {
+      logged = await logOf(() => signUp('Cleanup Fails'));
+    } finally {
+      rig.env = saved;
+    }
+    expect.soft(logged).toMatch(/REGISTER_CLEANUP_FAILED[^\n]*"id":"[0-9a-f-]{36}"/);
+  });
+
+  it('R11 a good sign-up answers 201 JSON that sends the person to the catalog, and logs the id and brand', async () => {
+    let res: Response | undefined;
+    const logged = await logOf(async () => {
+      res = await signUp('All Good');
+    });
+    expect.soft(res!.status).toBe(201);
+    expect.soft(res!.headers.get('Content-Type')).toBe('application/json');
+    const out = (await res!.json()) as { ok: boolean; redirect: string; contributor: { id: string } };
+    expect.soft(out.ok).toBe(true);
+    expect.soft(out.redirect).toBe('/catalog');
+    const line = logged.split('\n').find((l) => l.includes('REGISTER_SUCCESS')) ?? '';
+    expect.soft(line, 'the success line carries the id').toContain(out.contributor.id);
+    expect.soft(line, 'and the brand').toContain('brand_id');
+  });
+
+  it('R12 the session cookie is Secure in production and not on staging', async () => {
+    const staging = await signUp('On Staging');
+    expect.soft(staging.headers.get('Set-Cookie')).not.toContain('Secure');
+    const saved = rig.env;
+    rig.env = { ...rig.env, WORKER_ENV: 'production' };
+    try {
+      const prod = await signUp('In Production');
+      expect.soft(prod.status).toBe(201);
+      expect.soft(prod.headers.get('Set-Cookie')).toContain('Secure');
+    } finally {
+      rig.env = saved;
+    }
   });
 });
 
