@@ -88,6 +88,13 @@ workers_dev = false
 enabled = true
 head_sampling_rate = 1
 
+# The per-request invocation log (request metadata and headers) is off; only our own
+# structured console lines are kept. Production inherits this block, so do not add an
+# [env.*.observability] block: it would replace this one and turn the invocation log back
+# on. Pinned by tests/security/observability-invocation-logs.invariant.test.ts.
+[observability.logs]
+invocation_logs = false
+
 # Import HTML templates as text strings
 [[rules]]
 type = "Text"
