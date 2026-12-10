@@ -49,7 +49,7 @@ export async function handleSync(request: Request, env: Env): Promise<Response> 
 
   // Verify caller owns this userId
   if (session.userId !== userId) {
-    log('SYNC_USER_MISMATCH', { sessionUser: session.userId, requestedUser: userId });
+    log('SYNC_USER_MISMATCH', { sessionUser: session.userId });
     return Response.json(
       { ok: false, error: 'Not authorized to sync this account' },
       { status: 403 },
@@ -96,7 +96,7 @@ export async function handleSync(request: Request, env: Env): Promise<Response> 
   try {
     const result = await syncContributor(env, userId, accessToken);
 
-    log('SYNC_RESPONSE', { userId, name: contributor.name, ...result });
+    log('SYNC_RESPONSE', { userId, ...result });
 
     // ok stays true — playlists and tracks did persist. The audio-features
     // stage reports its own outcome so the user is never told that a stage

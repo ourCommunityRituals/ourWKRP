@@ -36,7 +36,7 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
 
   // Spotify denied or user cancelled
   if (error) {
-    log('AUTH_CALLBACK_DENIED', { error });
+    log('AUTH_CALLBACK_DENIED', {});
     return Response.redirect(`${appUrl}/?error=spotify_denied`, 302);
   }
 
@@ -48,7 +48,7 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
   // Retrieve and validate auth state from KV
   const authState = await getAuthState(env.WKRP_KV, state);
   if (!authState) {
-    log('AUTH_CALLBACK_STATE_MISS', { state: state.substring(0, 8) + '...' });
+    log('AUTH_CALLBACK_STATE_MISS', {});
     return Response.redirect(`${appUrl}/?error=invalid_state`, 302);
   }
 
@@ -67,14 +67,12 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
     // Fetch Spotify user profile
     const profile = await fetchSpotifyProfile(tokenResponse.access_token);
     log('AUTH_CALLBACK_PROFILE', {
-      spotify_id: profile.id,
-      display_name: profile.display_name,
     });
 
     // Upsert contributor by spotify_user_id — returning users merge, not duplicate
     const contributorId = await upsertContributor(env, profile, authState.name, authState.gen, authState.role);
 
-    log('AUTH_CALLBACK_CONTRIBUTOR_UPSERTED', { contributorId, name: authState.name });
+    log('AUTH_CALLBACK_CONTRIBUTOR_UPSERTED', { contributorId });
 
     // The Spotify account signed in with is this contributor's source account
     // (two-account sync). A conflict is logged and changes nothing here.
@@ -99,7 +97,7 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
     // Index the session under the contributor so erasure can revoke it (F3).
     await indexSession(env.WKRP_KV, contributorId, sessionToken);
 
-    log('AUTH_CALLBACK_SUCCESS', { contributorId, name: authState.name, gen: authState.gen });
+    log('AUTH_CALLBACK_SUCCESS', { contributorId, gen: authState.gen });
     await recordAudit(env, request, {
       action: 'auth.callback', resourceType: 'session', resourceId: contributorId,
       outcome: 'success', actorId: contributorId,
@@ -156,7 +154,7 @@ async function upsertContributor(
       existing.id as string,
     ).run();
 
-    log('AUTH_CONTRIBUTOR_UPDATED', { id: existing.id, spotify_id: profile.id });
+    log('AUTH_CONTRIBUTOR_UPDATED', { id: existing.id });
     return existing.id as string;
   }
 
@@ -175,7 +173,7 @@ async function upsertContributor(
     new Date().toISOString(),
   ).run();
 
-  log('AUTH_CONTRIBUTOR_CREATED', { id: contributorId, spotify_id: profile.id });
+  log('AUTH_CONTRIBUTOR_CREATED', { id: contributorId });
   return contributorId;
 }
 

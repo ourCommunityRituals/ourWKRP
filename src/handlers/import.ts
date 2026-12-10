@@ -145,7 +145,7 @@ export async function handleImport(
     });
   }
 
-  log('IMPORT_REQUEST', { contributorId, sourceType, sourceName, csvLength: csvContent.length });
+  log('IMPORT_REQUEST', { contributorId, sourceType, csvLength: csvContent.length });
 
   const result = await importCsv(env, contributorId, csvContent, sourceType, sourceName);
 

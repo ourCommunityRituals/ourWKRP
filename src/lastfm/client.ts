@@ -55,7 +55,7 @@ async function lastfmFetch<T>(
     }
 
     const errorBody = await response.text();
-    logError('LASTFM_API_ERROR', new Error(`${response.status}: ${errorBody}`), { params });
+    logError('LASTFM_API_ERROR', new Error(`${response.status}: ${errorBody}`), {});
     throw new Error(`Last.fm API error ${response.status}: ${errorBody}`);
   }
 
@@ -132,7 +132,7 @@ export async function getSession(
     throw new Error(`Last.fm auth failed: ${data.message ?? 'No session returned'}`);
   }
 
-  log('LASTFM_SESSION_OBTAINED', { username: data.session.name });
+  log('LASTFM_SESSION_OBTAINED', {});
   return data.session;
 }
 
@@ -186,7 +186,6 @@ export async function getRecentTracks(
   const tracks = data.recenttracks.track.filter(t => t.date !== undefined);
 
   log('LASTFM_RECENT_TRACKS_PAGE', {
-    username,
     page,
     tracks_on_page: tracks.length,
     total: attr.total,
@@ -223,7 +222,6 @@ export async function getAllRecentTracks(
   } while (page <= totalPages && page <= maxPages);
 
   log('LASTFM_RECENT_TRACKS_COMPLETE', {
-    username,
     total_fetched: allTracks.length,
     pages_fetched: page - 1,
     total_pages: totalPages,

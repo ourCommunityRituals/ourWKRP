@@ -82,7 +82,7 @@ export async function handleStartSet(request: Request, env: Env): Promise<Respon
     VALUES (?, ?, ?, ?, datetime('now'), 1)
   `).bind(setId, auth.userId, body.event_id ?? null, body.venue_name ?? null).run();
 
-  log('DJ_SET_STARTED', { set_id: setId, dj_id: auth.userId, venue: body.venue_name });
+  log('DJ_SET_STARTED', { set_id: setId, dj_id: auth.userId });
   await recordAudit(env, request, {
     action: 'set.start', resourceType: 'set', resourceId: setId,
     outcome: 'success', actorId: auth.userId,

@@ -55,7 +55,7 @@ export async function importCsv(
     duration_ms: 0,
   };
 
-  log('IMPORT_START', { contributorId, sourceType, sourceName });
+  log('IMPORT_START', { contributorId, sourceType });
 
   const { format, tracks, truncated } = parseCsv(csvContent, sourceType, sourceName);
 

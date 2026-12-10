@@ -80,7 +80,7 @@ export async function buildAuthUrl(
   });
 
   const url = `${SPOTIFY_AUTH_URL}?${params.toString()}`;
-  log('OAUTH_AUTH_URL', { url: url.substring(0, 100) + '...' });
+  log('OAUTH_AUTH_URL', {});
   return url;
 }
 
@@ -93,7 +93,7 @@ export async function exchangeCodeForTokens(
   redirectUri: string,
   codeVerifier: string,
 ): Promise<SpotifyTokenResponse> {
-  log('OAUTH_TOKEN_EXCHANGE', { code: code.substring(0, 10) + '...' });
+  log('OAUTH_TOKEN_EXCHANGE', {});
 
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -113,7 +113,6 @@ export async function exchangeCodeForTokens(
     const errorBody = await response.text();
     logError('OAUTH_TOKEN_ERROR', new Error(`Token exchange failed: ${response.status}`), {
       status: response.status,
-      body: errorBody,
     });
     throw new Error(`Spotify token exchange failed: ${response.status} — ${errorBody}`);
   }

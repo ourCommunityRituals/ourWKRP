@@ -52,7 +52,7 @@ export async function handleAuthSession(request: Request, env: Env): Promise<Res
     );
   }
 
-  log('SESSION_VALID', { userId: session.userId, name: session.name });
+  log('SESSION_VALID', { userId: session.userId });
 
   return Response.json({
     ok: true,

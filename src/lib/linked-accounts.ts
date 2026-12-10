@@ -91,7 +91,7 @@ export async function ensureSourceAccount(
     // contributor already has a different source, or a race linked it elsewhere.
     const again = await findByPlatformUser(env, platform, platformUserId);
     if (again && again.contributor_id !== contributorId) return { ok: false, reason: 'linked_elsewhere' };
-    log('LINKED_ACCOUNT_CONFLICT', { contributorId, platform, reason: 'other_source', error: String(err) });
+    log('LINKED_ACCOUNT_CONFLICT', { contributorId, platform, reason: 'other_source', error: err instanceof Error ? err.name : typeof err });
     return { ok: false, reason: 'other_source' };
   }
   log('LINKED_ACCOUNT_SOURCE_CREATED', { contributorId, platform, id });

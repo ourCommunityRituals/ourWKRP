@@ -9,6 +9,8 @@
  * search terms and display names must not be retained by default.
  */
 
+import { LOG_ALLOWLIST } from './log-allowlist';
+
 /**
  * Keys whose values are redacted anywhere they appear in a log payload.
  * Covers credentials, personal identifiers, and free-text the user typed
@@ -54,8 +56,29 @@ export function redact(value: unknown, depth = 0): unknown {
   return out;
 }
 
+/**
+ * Keep only the keys an event may carry (OW-262). An event with no entry in the
+ * list (a test-only type) is left to the redactor alone; every event in src has
+ * an entry, which tests/unit/log-allowlist.test.ts enforces.
+ */
+function applyAllowlist(type: string, data: Record<string, unknown>): Record<string, unknown> {
+  const allowed = LOG_ALLOWLIST[type];
+  if (!allowed) return data;
+  const kept: Record<string, unknown> = {};
+  const dropped: string[] = [];
+  for (const [k, v] of Object.entries(data)) {
+    if (k === 'timestamp') kept[k] = v;
+    // `error` on a log line is an error class (RangeError), never message text.
+    else if (k === 'error' && allowed.includes(k)) kept[k] = typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(v) ? v : '[not a class]';
+    else if (allowed.includes(k)) kept[k] = v;
+    else dropped.push(k);
+  }
+  if (dropped.length) kept.dropped_keys = dropped;
+  return kept;
+}
+
 export function log(type: string, data: Record<string, unknown>): void {
-  const safe = redact(data) as Record<string, unknown>;
+  const safe = redact(applyAllowlist(type, data)) as Record<string, unknown>;
   console.log(JSON.stringify({
     type,
     service: 'ourwkrp',
@@ -67,7 +90,7 @@ export function log(type: string, data: Record<string, unknown>): void {
 export function logError(type: string, error: unknown, context?: Record<string, unknown>): void {
   const message = error instanceof Error ? error.message : String(error);
   const stack = error instanceof Error ? error.stack : undefined;
-  const safe = context ? (redact(context) as Record<string, unknown>) : undefined;
+  const safe = context ? (redact(applyAllowlist(type, context)) as Record<string, unknown>) : undefined;
   console.error(JSON.stringify({
     type,
     service: 'ourwkrp',

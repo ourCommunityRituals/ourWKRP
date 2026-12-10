@@ -225,7 +225,7 @@ export async function addToDiscoveryPlaylist(
       `).bind(playlistId, listenerId, playlistName, `Tracks discovered live`).run();
       playlist = { id: playlistId };
 
-      log('DISCOVERY_PLAYLIST_CREATED', { playlist_id: playlistId, listener: listenerId, venue: venueName });
+      log('DISCOVERY_PLAYLIST_CREATED', { playlist_id: playlistId, listener: listenerId });
     }
 
     // Add track (ignore if already there)
@@ -241,7 +241,7 @@ export async function addToDiscoveryPlaylist(
 
     return playlist.id;
   } catch (error) {
-    logError('DISCOVERY_PLAYLIST_ERROR', error, { listenerId, trackId, venueName });
+    logError('DISCOVERY_PLAYLIST_ERROR', error, { listenerId, trackId });
     return null;
   }
 }
