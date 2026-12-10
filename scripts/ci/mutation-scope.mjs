@@ -97,6 +97,7 @@ export const MUTATION_PATHS = Object.freeze([
   'tests/unit/rate-limit.test.ts',
   'tests/unit/rate-limiter-do.test.ts',
   'tests/unit/require-session.test.ts',
+  'tests/unit/require-session-deny.test.ts',
   'tests/unit/roles.test.ts',
   'tests/unit/session-cookie.test.ts',
   'tests/unit/session.test.ts',
