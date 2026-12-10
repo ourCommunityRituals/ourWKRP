@@ -66,8 +66,7 @@ export async function handleAuthCallback(request: Request, env: Env): Promise<Re
 
     // Fetch Spotify user profile
     const profile = await fetchSpotifyProfile(tokenResponse.access_token);
-    log('AUTH_CALLBACK_PROFILE', {
-    });
+    log('AUTH_CALLBACK_PROFILE', { fetched: true });
 
     // Upsert contributor by spotify_user_id — returning users merge, not duplicate
     const contributorId = await upsertContributor(env, profile, authState.name, authState.gen, authState.role);
