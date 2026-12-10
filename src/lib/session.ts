@@ -11,6 +11,7 @@
 
 import type { SessionData } from '../types';
 import { getSession, storeSession, deleteSession } from './kv-storage';
+import { log } from './logger';
 
 export const SESSION_ABSOLUTE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days inactivity
@@ -59,7 +60,11 @@ export async function validateSession(
     // or fail their request. A failed save leaves the old stamp, and the next read retries.
     try {
       await storeSession(kv, token, touched, Math.ceil(remainingMs / 1000));
-    } catch {
+    } catch (err) {
+      log('SESSION_TOUCH_FAILED', { error: err instanceof Error ? err.name : typeof err });
+      // A legacy session has no real creation time: a fresh stamp that was never saved
+      // would restart its 30-day cap on every read. Let that failure through instead.
+      if (wasBackfilled) throw err;
       return { ok: true, session: { ...session, createdAt, lastSeenAt } };
     }
     return { ok: true, session: touched };

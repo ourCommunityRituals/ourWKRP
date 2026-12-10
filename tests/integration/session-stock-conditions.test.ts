@@ -14,7 +14,7 @@
  *   to throw (S5 red on main before the fix), the delete failure let through as
  *   a 500 (S6 red on main before the fix) | date: 2026-12-10
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { startRig, resetRig, call, type Rig } from '../support/playback-rig';
 import { atOnce, replayed, faultyKv, type KvFaults } from '../support/stock-conditions';
 import { validateSession, newSessionData, SESSION_IDLE_MS, SESSION_ABSOLUTE_MS } from '../../src/lib/session';
@@ -99,6 +99,28 @@ describe('session and logout under stock conditions', () => {
     const res = await me(cookie);
     faults.failPut = undefined;
     expect.soft(res.status, 'a failed stamp must not fail the request').toBe(200);
+  });
+
+  it('S5b a failed stamp is logged by class only, and S5c a legacy session whose backfill cannot be saved is not given a fresh 30 days', async () => {
+    const logs: string[] = [];
+    const { token } = await signedIn();
+    const spy = vi.spyOn(console, 'log').mockImplementation((...a) => void logs.push(a.join(' ')));
+    const key = `wkrp:session:${token}`;
+    const stored = JSON.parse((await realKv.get(key))!) as Record<string, unknown>;
+    stored.lastSeenAt = (stored.lastSeenAt as number) - 2 * 60 * 60 * 1000;
+    await realKv.put(key, JSON.stringify(stored), { expirationTtl: 3600 });
+    faults.failPut = (k) => k.startsWith('wkrp:session:');
+    const ok = await validateSession(rig.env.WKRP_KV, token);
+    expect.soft(ok.ok, 'a normal session survives a failed stamp').toBe(true);
+    expect.soft(logs.some((l) => l.includes('SESSION_TOUCH_FAILED')), 'the failure is visible in the logs').toBe(true);
+    expect.soft(logs.filter((l) => l.includes('SESSION_TOUCH_FAILED')).join('\n').includes(token), 'the failure line carries no token').toBe(false);
+    // Legacy: no anchors at all. A failed backfill must not hand out a fresh createdAt.
+    delete stored.createdAt;
+    delete stored.lastSeenAt;
+    await realKv.put(key, JSON.stringify(stored), { expirationTtl: 3600 });
+    await expect.soft(validateSession(rig.env.WKRP_KV, token)).rejects.toBeTruthy();
+    faults.failPut = undefined;
+    spy.mockRestore();
   });
 
   it('S6 logout when the store cannot delete: a 503, the cookie kept, and a retry then ends the session', async () => {
