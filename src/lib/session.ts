@@ -19,7 +19,7 @@ const SESSION_TOUCH_MS = 60 * 60 * 1000; // only persist lastSeenAt hourly
 
 export type SessionCheck =
   | { ok: true; session: SessionData }
-  | { ok: false; reason: 'absent' | 'expired' };
+  | { ok: false; reason: 'absent' | 'expired' | 'unavailable' };
 
 /** Stamp lifetime anchors on a freshly minted session. */
 export function newSessionData(
@@ -63,8 +63,8 @@ export async function validateSession(
     } catch (err) {
       log('SESSION_TOUCH_FAILED', { error: err instanceof Error ? err.name : typeof err });
       // A legacy session has no real creation time: a fresh stamp that was never saved
-      // would restart its 30-day cap on every read. Let that failure through instead.
-      if (wasBackfilled) throw err;
+      // would restart its 30-day cap on every read. Answer 'unavailable' (a retryable 503).
+      if (wasBackfilled) return { ok: false, reason: 'unavailable' };
       return { ok: true, session: { ...session, createdAt, lastSeenAt } };
     }
     return { ok: true, session: touched };
