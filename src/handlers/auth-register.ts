@@ -78,7 +78,7 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
 
   const isProduction = env.WORKER_ENV === 'production';
 
-  log('REGISTER_SUCCESS', { id: contributorId, name, role, generation, brand_id: brandId });
+  log('REGISTER_SUCCESS', { id: contributorId, brand_id: brandId });
 
   return new Response(JSON.stringify({
     ok: true,
