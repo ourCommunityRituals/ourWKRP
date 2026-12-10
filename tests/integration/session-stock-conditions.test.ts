@@ -118,9 +118,25 @@ describe('session and logout under stock conditions', () => {
     delete stored.createdAt;
     delete stored.lastSeenAt;
     await realKv.put(key, JSON.stringify(stored), { expirationTtl: 3600 });
-    await expect.soft(validateSession(rig.env.WKRP_KV, token)).rejects.toBeTruthy();
+    expect.soft(await validateSession(rig.env.WKRP_KV, token), 'a backfill that cannot be saved is unavailable, not a fresh 30 days').toEqual({ ok: false, reason: 'unavailable' });
     faults.failPut = undefined;
     spy.mockRestore();
+  });
+
+  it('S5d a legacy session whose backfill cannot be saved gets a clean 503 from the session route, never a raw 500', async () => {
+    const { cookie, token } = await signedIn();
+    const key = `wkrp:session:${token}`;
+    const stored = JSON.parse((await realKv.get(key))!) as Record<string, unknown>;
+    delete stored.createdAt;
+    delete stored.lastSeenAt;
+    await realKv.put(key, JSON.stringify(stored), { expirationTtl: 3600 });
+    faults.failPut = (k) => k.startsWith('wkrp:session:');
+    const res = await me(cookie);
+    faults.failPut = undefined;
+    expect.soft(res.status, 'a clean, retryable answer').toBe(503);
+    expect.soft(res.headers.get('Retry-After')).toBe('1');
+    expect.soft(res.headers.get('Set-Cookie'), 'the cookie is kept').toBeNull();
+    expect.soft((await me(cookie)).status, 'the retry works once writes work').toBe(200);
   });
 
   it('S6 logout when the store cannot delete: a 503, the cookie kept, and a retry then ends the session', async () => {

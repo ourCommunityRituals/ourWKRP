@@ -22,6 +22,12 @@ export async function requireSession(
   }
 
   const check = await validateSession(env.WKRP_KV, token);
+  if (!check.ok && check.reason === 'unavailable') {
+    return Response.json(
+    { ok: false, error: 'Please try again in a moment.', code: 'SESSION_UNAVAILABLE' },
+      { status: 503, headers: { 'Retry-After': '1' } },
+    );
+  }
   if (!check.ok) {
     return Response.json(
       { ok: false, error: 'Session expired' },
