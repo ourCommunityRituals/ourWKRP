@@ -20,12 +20,38 @@ import { atOnce, replayed, dropAndRetry, faultyKv, type KvFaults } from '../supp
 
 let rig: Rig;
 let realKv: KVNamespace;
+let realDb: D1Database;
 const faults: KvFaults = {};
+const dbFaults: { failBatch: boolean } = { failBatch: false };
+const kvDeleteFaults: { fail: boolean } = { fail: false };
+
+/** A D1 whose batch can be made to fail (a connection lost while saving the account). */
+function faultyDb(real: D1Database): D1Database {
+  return new Proxy(real, {
+    get(target, prop, receiver) {
+      if (prop === 'batch') {
+        return async (...args: unknown[]) => {
+          if (dbFaults.failBatch) throw new Error('injected D1 batch failure');
+          return (target.batch as (...a: unknown[]) => Promise<unknown>)(...args);
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as D1Database;
+}
 
 beforeAll(async () => {
   rig = await startRig();
   realKv = rig.env.WKRP_KV;
-  rig.env = { ...rig.env, WKRP_KV: faultyKv(realKv, faults) };
+  realDb = rig.env.WKRP_DB;
+  const kv = faultyKv(realKv, faults);
+  const baseDelete = kv.delete.bind(kv);
+  (kv as unknown as { delete: typeof kv.delete }).delete = async (key: string) => {
+    if (kvDeleteFaults.fail) throw new Error('injected KV delete failure');
+    return baseDelete(key);
+  };
+  rig.env = { ...rig.env, WKRP_KV: kv, WKRP_DB: faultyDb(realDb) };
 });
 afterAll(async () => {
   await rig.mf.dispose();
@@ -34,7 +60,9 @@ beforeEach(async () => {
   faults.failPut = undefined;
   faults.failGet = undefined;
   faults.delayMs = 0;
-  await resetRig({ ...rig, env: { ...rig.env, WKRP_KV: realKv } });
+  dbFaults.failBatch = false;
+  kvDeleteFaults.fail = false;
+  await resetRig({ ...rig, env: { ...rig.env, WKRP_KV: realKv, WKRP_DB: realDb } });
 });
 
 const body = (name: string) => ({ name, role: 'contributor', generation: 'gen2' });
@@ -103,4 +131,60 @@ describe('sign-up under stock conditions', () => {
     const index = await realKv.get(`wkrp:session_index:${id}`);
     expect.soft(JSON.parse(index ?? '[]'), 'one session in the index').toHaveLength(1);
   });
+
+  it('R5 while the session write is failing, the new profile is never visible to anyone else', async () => {
+    faults.failPut = (k) => k.startsWith('wkrp:session');
+    let done = false;
+    const seen: string[] = [];
+    const watcher = (async () => {
+      while (!done) {
+        const rows = await realDb.prepare('SELECT id FROM contributors').all<{ id: string }>();
+        for (const r of rows.results) {
+          seen.push(r.id);
+          const page = await call(rig, 'GET', `/api/contributors/${r.id}`);
+          expect.soft(page.status, `profile ${r.id} was readable by the public during a failing sign-up`).not.toBe(200);
+        }
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    })();
+    const res = await signUp('Not Yet Visible');
+    done = true;
+    await watcher;
+    expect.soft(res.status).toBe(503);
+    expect.soft(seen, 'no account row exists at any moment of a failed sign-up').toEqual([]);
+  });
+
+  it('R6 the account save itself fails: a 503 with no cookie, no rows, and no 500', async () => {
+    dbFaults.failBatch = true;
+    const res = await signUp('Save Fails');
+    expect.soft(res.status).toBe(503);
+    expect.soft(res.headers.get('Set-Cookie'), 'no cookie on a failed sign-up').toBeNull();
+    const n = await counts();
+    expect.soft(n).toEqual({ contributors: 0, roles: 0 });
+  });
+
+  it('R7 the account save fails and the cleanup of the session also fails: still a 503, never a throw', async () => {
+    dbFaults.failBatch = true;
+    kvDeleteFaults.fail = true;
+    const res = await signUp('Both Fail');
+    expect.soft(res.status).toBe(503);
+    expect.soft(res.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('R8 the log of a failed sign-up holds the error class only, never the name or the error text', async () => {
+    faults.failPut = (k) => k.startsWith('wkrp:session');
+    const logged: string[] = [];
+    const spy = (...a: unknown[]) => void logged.push(a.map(String).join(' '));
+    const orig = { log: console.log, warn: console.warn, error: console.error };
+    console.log = console.warn = console.error = spy;
+    try {
+      await signUp('Secret Name 12345');
+    } finally {
+      Object.assign(console, orig);
+    }
+    const all = logged.join('\n');
+    expect.soft(all, 'the name must not reach the log').not.toContain('Secret Name 12345');
+    expect.soft(all, 'the injected error text must not reach the log').not.toContain('injected KV put failure');
+  });
 });
+
