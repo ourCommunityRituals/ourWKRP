@@ -80,6 +80,21 @@ routes = [
 ]
 workers_dev = false
 
+# 12F-XI: keep the Worker's console output (JSON lines from src/lib/logger.ts) in Workers
+# Logs, so a log line outlives the request. Top-level observability is inheritable, so
+# env.production gets it too. Takes effect at the next deploy, which only CI makes after
+# a merge to main.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+# The per-request invocation log (request metadata and headers) is off; only our own
+# structured console lines are kept. Production inherits this block, so do not add an
+# [env.*.observability] block: it would replace this one and turn the invocation log back
+# on. Pinned by tests/security/observability-invocation-logs.invariant.test.ts.
+[observability.logs]
+invocation_logs = false
+
 # Import HTML templates as text strings
 [[rules]]
 type = "Text"

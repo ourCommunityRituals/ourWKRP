@@ -24,8 +24,14 @@ export async function handleAuthSession(request: Request, env: Env): Promise<Res
   }
 
   const check = await validateSession(env.WKRP_KV, token);
+  if (!check.ok && check.reason === 'unavailable') {
+    return Response.json(
+    { ok: false, error: 'Please try again in a moment.', code: 'SESSION_UNAVAILABLE' },
+      { status: 503, headers: { 'Retry-After': '1' } },
+    );
+  }
   if (!check.ok) {
-    log('SESSION_INVALID', { token: token.substring(0, 8) + '...', reason: check.reason });
+    log('SESSION_INVALID', { reason: check.reason });
     return Response.json(
       { ok: false, error: 'Session not found or expired' },
       { status: 401 },

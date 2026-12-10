@@ -3,7 +3,7 @@
  * (OW-219, src/lib/ose-vote-link.ts).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { voteLinkEnabled, songLabel, openSongVote, closeSongVote, LABEL_MAX } from '../../src/lib/ose-vote-link';
+import { voteLinkEnabled, songLabel, openSongVote, closeSongVote, LABEL_MAX, CLOSE_ATTEMPTS } from '../../src/lib/ose-vote-link';
 
 const ON = {
   OSE_VOTE_LINK: 'on',
@@ -61,5 +61,55 @@ describe('the calls', () => {
     expect(await openSongVote(ON, 'evt_a', 'Song')).toBeNull();
     expect(f).toHaveBeenCalledTimes(1);
     expect((f.mock.calls[0] as unknown[])[1]).toMatchObject({ redirect: 'manual' });
+  });
+});
+
+describe('closing a song', () => {
+  const EVENT = 'evt_1';
+  const OBJECT = `vobj_${'1'.padStart(32, '0')}`;
+
+  it('a 200 is one call and reads true', async () => {
+    const f = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    expect(await closeSongVote(ON, EVENT, OBJECT)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('no answer the first time is tried once more, and a 200 then reads true', async () => {
+    const f = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    expect(await closeSongVote(ON, EVENT, OBJECT)).toBe(true);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('a 5xx every time stops after the set number of tries and reads false', async () => {
+    const f = vi.fn(async () => new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', f);
+    expect(await closeSongVote(ON, EVENT, OBJECT)).toBe(false);
+    expect(f).toHaveBeenCalledTimes(CLOSE_ATTEMPTS);
+  });
+
+  it('a refusal is not tried again', async () => {
+    const f = vi.fn(async () => new Response('', { status: 403 }));
+    vi.stubGlobal('fetch', f);
+    expect(await closeSongVote(ON, EVENT, OBJECT)).toBe(false);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('a close that never lands does not throw, so the DJ request goes on', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('down');
+    });
+    await expect(closeSongVote(ON, EVENT, OBJECT)).resolves.toBe(false);
+  });
+
+  it('switched off sends nothing', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    expect(await closeSongVote({ ...ON, OSE_VOTE_LINK: 'off' }, EVENT, OBJECT)).toBe(false);
+    expect(f).not.toHaveBeenCalled();
   });
 });

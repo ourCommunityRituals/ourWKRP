@@ -3,7 +3,7 @@
 # S0 Security → Stage 1 (parallel) → Stage 2 (parallel) → Stage 3 → Gate → Deploy
 #
 #   S0: Security — Static vulnerability analysis + supply chain inventory
-#       - CodeQL SAST (JS/TS)          → github/codeql-action/analyze@v3
+#       - CodeQL SAST: GitHub's default setup (Settings > Code security), not this file
 #       - npm audit (CVE check)        → npm audit --omit=dev --audit-level=high
 #       - SBOM generation              → npx @cyclonedx/cyclonedx-npm --omit dev
 #
@@ -84,9 +84,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      security-events: write
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -98,16 +96,9 @@ jobs:
           OCR_HUB_READ: ${{ secrets.OCR_HUB_READ }}
       - run: npm ci
 
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          languages: javascript-typescript
-          build-mode: none
-
-      - name: CodeQL Analysis
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          category: '/language:javascript-typescript'
+      # CodeQL is not run here. The repository's default setup scans JavaScript/TypeScript,
+      # Python and Actions; GitHub refuses a second, advanced-configuration upload while the
+      # default setup is on. tests/security/no-advanced-codeql.invariant.test.ts keeps it out.
 
       - name: npm audit
         run: npm audit --omit=dev --audit-level=high
@@ -121,7 +112,6 @@ jobs:
           npx @cyclonedx/cyclonedx-npm --omit dev --ignore-npm-errors --output-file sbom.json --output-format JSON --spec-version 1.5
           COMPONENT_COUNT=$(jq '.components | length' sbom.json 2>/dev/null || echo "unknown")
           echo "## S0 Security" >> $GITHUB_STEP_SUMMARY
-          echo "- **CodeQL:** passed" >> $GITHUB_STEP_SUMMARY
           echo "- **npm audit:** passed" >> $GITHUB_STEP_SUMMARY
           echo "- **SBOM:** $COMPONENT_COUNT components (CycloneDX 1.5)" >> $GITHUB_STEP_SUMMARY
 
@@ -572,8 +562,13 @@ jobs:
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_STG }}
 
+      # 12F-V/X: the version names this commit (stg-<sha>-<date>), so /health says what runs
+      # and the smoke below can prove the deploy took. Set per deploy, not in wrangler.toml.
       - name: Deploy to Staging
-        run: doppler run -- bash scripts/ci/wrangler-ci.sh stg deploy
+        run: |
+          VERSION="$(node scripts/ci/release-version.mjs stamp stg "$GITHUB_SHA")"
+          echo "Deploying $VERSION"
+          doppler run -- bash scripts/ci/wrangler-ci.sh stg deploy --var "WORKER_VERSION:$VERSION"
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_STG }}
 
@@ -584,6 +579,9 @@ jobs:
       # it only touches the public URL.
       - name: Smoke — prove controls are live (staging)
         run: npm run smoke:staging
+        env:
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_ENV: stg
 
       # OW-203: the contract against a DEPLOYED Worker, not a local one.
       # test:bruno runs the same collection against `wrangler dev`, which mocks
@@ -659,9 +657,15 @@ jobs:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_PRD }}
 
       - name: Deploy to Production
-        run: doppler run -- bash scripts/ci/wrangler-ci.sh prd deploy --env production
+        run: |
+          VERSION="$(node scripts/ci/release-version.mjs stamp prod "$GITHUB_SHA")"
+          echo "Deploying $VERSION"
+          doppler run -- bash scripts/ci/wrangler-ci.sh prd deploy --env production --var "WORKER_VERSION:$VERSION"
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_PRD }}
 
       - name: Smoke — prove controls are live (production)
         run: npm run smoke:prod
+        env:
+          EXPECT_SHA: ${{ github.sha }}
+          EXPECT_ENV: prod

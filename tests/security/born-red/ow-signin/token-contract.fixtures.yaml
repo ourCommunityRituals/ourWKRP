@@ -1,0 +1,66 @@
+# Copy of the fenced block in OCR-docs docs/standards/OCR_STANDARD_tokenContract.md as merged in PR 236 (commit 6e53ee3). Change it only by copying the contract again.
+# fixtures:begin
+now: 1800000000          # fixed time used by every case
+fixtures:
+  # ---- accepted ----
+  - {id: ow_valid_admin,        side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j1}, request_brand: brand-a, expect: accept}
+  - {id: ow_valid_no_brand,     side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "0f1e2d3c4b5a69788796a5b4c3d2e1f0", designations: [contributor, creator], iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j2}, expect: accept}
+  - {id: ose_valid_junior,      side: ose, key: test-ose-1, header: {alg: ES256, kid: test-ose-1}, claims: {iss: ose-issuer, aud: ose, sub: "11223344556677889900aabbccddeeff", brand: brand-a, role: junior_admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j3}, request_brand: brand-a, expect: accept}
+  - {id: ow_overlap_old_key,    side: ow,  key: test-ow-1, key_state: overlap, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j4}, request_brand: brand-a, expect: accept}
+  - {id: ow_overlap_new_key,    side: ow,  key: test-ow-2, key_state: overlap, header: {alg: ES256, kid: test-ow-2}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j5}, request_brand: brand-a, expect: accept}
+  # ---- refused: header and signature ----
+  - {id: alg_none,              side: ow,  key: none,  header: {alg: none}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: alg_hs256_key_confusion, side: ow, key: test-ow-1-public-as-secret, header: {alg: HS256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: header_embedded_key,   side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1, jwk: embedded}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: header_key_address,    side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1, jku: "https://attacker.example/keys"}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: unknown_kid,           side: ow,  key: test-attacker-1, header: {alg: ES256, kid: unknown}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: wrong_signing_key,     side: ow,  key: test-attacker-1, header: {alg: ES256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.signature}
+  - {id: overlap_ended_old_key, side: ow,  key: test-ow-1, key_state: after_overlap, header: {alg: ES256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  # ---- refused: issuer, audience, time ----
+  - {id: wrong_issuer,          side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {iss: other-issuer}, expect: reject, expect_rule: tc.time}
+  - {id: wrong_audience,        side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {aud: oa}, app: ow, expect: reject, expect_rule: tc.time}
+  - {id: audience_array,        side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {aud: [ow, oa]}, expect: reject, expect_rule: tc.time}
+  - {id: expired,               side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {exp: 1799999999}, expect: reject, expect_rule: tc.time}
+  - {id: not_yet_valid,         side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {nbf: 1800000100}, expect: reject, expect_rule: tc.time}
+  - {id: lifetime_too_long,     side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {iat: 1799999900, exp: 1800000501}, expect: reject, expect_rule: tc.time}
+  - {id: missing_jti,           side: ow,  key: test-ow-1, base: ow_valid_admin, claims_remove: [jti], expect: reject, expect_rule: tc.contents}
+  # ---- refused: the two sides never mix ----
+  - {id: ose_token_on_ow,       side: ow,  key: test-ose-1, header: {alg: ES256, kid: test-ose-1}, base: ose_valid_junior, app: ow, expect: reject, expect_rule: tc.header}
+  - {id: ow_token_on_ose,       side: ose, key: test-ow-1,  header: {alg: ES256, kid: test-ow-1}, base: ow_valid_admin, app: ose, expect: reject, expect_rule: tc.header}
+  - {id: forged_matching_audience_on_ow, side: ow, key: test-ose-1, header: {alg: ES256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.signature}
+  - {id: forged_matching_audience_on_ose, side: ose, key: test-ow-1, header: {alg: ES256, kid: test-ose-1}, base: ose_valid_junior, expect: reject, expect_rule: tc.signature}
+  # ---- refused: contents ----
+  - {id: extra_claim_email,     side: ow,  key: test-ow-1, base: ow_valid_admin, claims_add: {email: someone@example.com}, expect: reject, expect_rule: tc.contents}
+  - {id: extra_claim_name,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_add: {name: Someone}, expect: reject, expect_rule: tc.contents}
+  - {id: extra_claim_tier,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_add: {tier: paid}, expect: reject, expect_rule: tc.contents}
+  - {id: extra_claim_count,     side: ose, key: test-ose-1, base: ose_valid_junior, claims_add: {events_attended: 7}, expect: reject, expect_rule: tc.contents}
+  - {id: brand_list,            side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {brand: [brand-a, brand-b]}, expect: reject, expect_rule: tc.contents}
+  - {id: super_admin_role,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {role: super_admin}, expect: reject, expect_rule: tc.contents}
+  - {id: unknown_role,          side: ose, key: test-ose-1, base: ose_valid_junior, claims_set: {role: owner}, expect: reject, expect_rule: tc.contents}
+  - {id: unknown_designation,   side: ow,  key: test-ow-1, base: ow_valid_no_brand, claims_set: {designations: [curator]}, expect: reject, expect_rule: tc.contents}
+  - {id: designations_on_ose,   side: ose, key: test-ose-1, base: ose_valid_junior, claims_add: {designations: [dj]}, expect: reject, expect_rule: tc.contents}
+  - {id: sub_is_email,          side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: someone@example.com}, expect: reject, expect_rule: tc.contents}
+  # ---- refused: request context ----
+  - {id: brand_mismatch,        side: ow,  key: test-ow-1, base: ow_valid_admin, request_brand: brand-b, expect: reject, expect_rule: tc.brand}
+  - {id: revoked_by_valid_after, side: ow, key: test-ow-1, base: ow_valid_admin, valid_after: 1799999950, expect: reject, expect_rule: tc.valid_after}
+  - {id: not_revoked_before_stamp, side: ow, key: test-ow-1, base: ow_valid_admin, valid_after: 1799999800, request_brand: brand-a, expect: accept}
+  # ---- boundaries: time, valid-after, sizes (zero leeway) ----
+  - {id: valid_after_equal,     side: ow,  key: test-ow-1, base: ow_valid_admin, valid_after: 1799999900, expect: reject, expect_rule: tc.valid_after}
+  - {id: valid_after_one_second_before_iat, side: ow, key: test-ow-1, base: ow_valid_admin, valid_after: 1799999899, request_brand: brand-a, expect: accept}
+  - {id: exp_equals_now,        side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {exp: 1800000000}, expect: reject, expect_rule: tc.time}
+  - {id: exp_one_second_left,   side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {exp: 1800000001}, request_brand: brand-a, expect: accept}
+  - {id: nbf_equals_now,        side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {nbf: 1800000000}, request_brand: brand-a, expect: accept}
+  - {id: nbf_one_second_ahead,  side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {nbf: 1800000001}, expect: reject, expect_rule: tc.time}
+  - {id: lifetime_exactly_600,  side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {iat: 1799999900, exp: 1800000500}, request_brand: brand-a, expect: accept}
+  - {id: iat_in_future,         side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {iat: 1800000001, exp: 1800000400}, expect: reject, expect_rule: tc.time}
+  - {id: oversized_token,       side: ow,  key: test-ow-1, base: ow_valid_admin, token_size_bytes: 4097, expect: reject, expect_rule: tc.header}
+  # ---- refused: shapes ----
+  - {id: alg_lowercase,         side: ow,  key: test-ow-1, header: {alg: es256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: header_crit,           side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1, crit: [exp]}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
+  - {id: signature_wrong_encoding, side: ow, key: test-ow-1, base: ow_valid_admin, signature_form: der, expect: reject, expect_rule: tc.signature}
+  - {id: duplicate_claim_names, side: ow,  key: test-ow-1, base: ow_valid_admin, raw_duplicate_claim: role, expect: reject, expect_rule: tc.contents}
+  - {id: sub_wrong_length,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: "a1b2c3d4e5f60718293a4b5c6d7e8f"}, expect: reject, expect_rule: tc.contents}
+  - {id: sub_not_hex,           side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: "g1b2c3d4e5f60718293a4b5c6d7e8f90"}, expect: reject, expect_rule: tc.contents}
+  - {id: role_without_brand,    side: ow,  key: test-ow-1, base: ow_valid_no_brand, claims_add: {role: admin}, expect: reject, expect_rule: tc.contents}
+  - {id: brand_without_role,    side: ow,  key: test-ow-1, base: ow_valid_admin, claims_remove: [role], expect: reject, expect_rule: tc.contents}
+# fixtures:end

@@ -97,4 +97,24 @@ describe('requireSession', () => {
     const response = result as Response;
     expect(response.status).toBe(401);
   });
+
+  it('answers 503 with Retry-After when a legacy session cannot be saved, and 401 for an expired one (OW-240)', async () => {
+    await kv.put('wkrp:session:legacy', JSON.stringify({ userId: 'u', name: 'x', gen: 'g', brand_id: 'wkrp' }));
+    vi.mocked(kv.put).mockRejectedValueOnce(new Error('kv down'));
+    const out = (await requireSession(
+      new Request('http://localhost:8787/api/x', { headers: { Cookie: 'wkrp_session=legacy' } }),
+      env,
+    )) as Response;
+    expect(out.status).toBe(503);
+    expect(out.headers.get('Retry-After')).toBe('1');
+    expect(await out.json()).toEqual({ ok: false, error: 'Please try again in a moment.', code: 'SESSION_UNAVAILABLE' });
+
+    await kv.put('wkrp:session:old', JSON.stringify({ ...sessionData, createdAt: 1, lastSeenAt: 1 }));
+    const gone = (await requireSession(
+      new Request('http://localhost:8787/api/x', { headers: { Cookie: 'wkrp_session=old' } }),
+      env,
+    )) as Response;
+    expect(gone.status).toBe(401);
+    expect(await gone.json()).toEqual({ ok: false, error: 'Session expired' });
+  });
 });
