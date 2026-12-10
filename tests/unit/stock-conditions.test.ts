@@ -65,6 +65,9 @@ describe('stock-condition helpers', () => {
     await kv.put('good', 'x');
     expect(await kv.get('good')).toBe('x');
     await expect(kv.put('bad', 'x')).rejects.toThrow(/injected/);
+    const kv2 = faultyKv(memoryKv(), { failDelete: (k) => k === 'bad' });
+    await kv2.delete('good');
+    await expect(kv2.delete('bad')).rejects.toThrow(/injected KV delete/);
     faults.delayMs = 30;
     const t = Date.now();
     await kv.get('good');
