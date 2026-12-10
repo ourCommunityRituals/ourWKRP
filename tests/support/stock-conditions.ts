@@ -57,6 +57,8 @@ export interface KvFaults {
   failPut?: (key: string) => boolean;
   /** Throw on a get when this returns true. */
   failGet?: (key: string) => boolean;
+  /** Throw on a delete when this returns true. */
+  failDelete?: (key: string) => boolean;
   /** Wait this long before every put and get (a slow network). */
   delayMs?: number;
 }
@@ -78,6 +80,13 @@ export function faultyKv(real: KVNamespace, faults: KvFaults): KVNamespace {
           await wait();
           if (faults.failGet?.(key)) throw new Error(`injected KV get failure: ${key}`);
           return (target.get as (...a: unknown[]) => Promise<unknown>)(key, ...rest);
+        };
+      }
+      if (prop === 'delete') {
+        return async (key: string) => {
+          await wait();
+          if (faults.failDelete?.(key)) throw new Error(`injected KV delete failure: ${key}`);
+          return target.delete(key);
         };
       }
       const value = Reflect.get(target, prop, receiver);

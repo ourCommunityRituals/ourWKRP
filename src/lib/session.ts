@@ -55,7 +55,13 @@ export async function validateSession(
   if (wasBackfilled || now - lastSeenAt > SESSION_TOUCH_MS) {
     const touched: SessionData = { ...session, createdAt, lastSeenAt: now };
     const remainingMs = SESSION_ABSOLUTE_MS - (now - createdAt);
-    await storeSession(kv, token, touched, Math.ceil(remainingMs / 1000));
+    // Best effort (OW-240): saving the "last seen" stamp must not sign the person out
+    // or fail their request. A failed save leaves the old stamp, and the next read retries.
+    try {
+      await storeSession(kv, token, touched, Math.ceil(remainingMs / 1000));
+    } catch {
+      return { ok: true, session: { ...session, createdAt, lastSeenAt } };
+    }
     return { ok: true, session: touched };
   }
 
