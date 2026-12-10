@@ -93,3 +93,13 @@ mkdir -p "$TARGET_PARENT"
 rm -rf "$TARGET_PARENT/ui"
 cp -r "$WS_CACHE/packages/ui" "$TARGET_PARENT/ui"
 echo "[stage] @ocr/ui (hub $REF) available at $TARGET_PARENT/ui"
+
+# @ocr/signals (shared observability, level 1: logs). Required: src/lib/logger.ts
+# takes its redaction from it, so the Worker does not build without it.
+if [ ! -f "$WS_CACHE/packages/signals/package.json" ]; then
+  echo "::error title=@ocr/signals staging failed::hub commit $REF has no packages/signals — bump .ocr-hub-ref to a hub commit that carries it (hub #98 or later)."
+  exit 1
+fi
+rm -rf "$TARGET_PARENT/signals"
+cp -r "$WS_CACHE/packages/signals" "$TARGET_PARENT/signals"
+echo "[stage] @ocr/signals (hub $REF) available at $TARGET_PARENT/signals"
