@@ -16,6 +16,8 @@ function keyClass(key: string): string {
   if (key.startsWith('wkrp:session:')) return 'session';
   if (key.startsWith('wkrp:auth:')) return 'auth_state';
   if (key.startsWith('wkrp:tokens:')) return 'tokens';
+  if (key.startsWith('wkrp:lastfm:')) return 'lastfm';
+  if (key.startsWith('wkrp:last_sync:')) return 'last_sync';
   return 'other';
 }
 
