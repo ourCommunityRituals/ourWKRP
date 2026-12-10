@@ -313,7 +313,7 @@ export async function handleGetStats(request: Request, env: Env): Promise<Respon
     },
   });
   } catch (error) {
-    log('STATS_ERROR', { error: String(error), brand_id: brandId });
+    log('STATS_ERROR', { error: error instanceof Error ? error.name : typeof error, brand_id: brandId });
     return Response.json({ ok: false, error: 'Failed to load stats' }, { status: 500 });
   }
 }

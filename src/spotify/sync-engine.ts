@@ -93,7 +93,7 @@ export async function syncContributor(
     // Skip tracks if playlist hasn't changed
     if (existing === playlist.snapshot_id) {
       result.playlists_skipped++;
-      log('SYNC_PLAYLIST_SKIP', { playlist: playlist.name, snapshot: playlist.snapshot_id });
+      log('SYNC_PLAYLIST_SKIP', { playlist_id: playlist.id, snapshot: playlist.snapshot_id });
       continue;
     }
 
@@ -206,7 +206,7 @@ export async function syncContributor(
       }
 
       log('SYNC_PLAYLIST_TRACKS', {
-        playlist: playlist.name,
+        playlist_id: playlist.id,
         tracks: playlistTracks.length,
       });
     } catch (err) {

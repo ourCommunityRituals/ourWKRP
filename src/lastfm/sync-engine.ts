@@ -54,13 +54,13 @@ export async function syncLastfmUser(
   const lastSyncStr = await getLastSync(env.WKRP_KV, `lastfm:${contributorId}`);
   const fromTimestamp = lastSyncStr ? Math.floor(new Date(lastSyncStr).getTime() / 1000) : undefined;
 
-  log('LASTFM_SYNC_START', { contributor_id: contributorId, username, from: fromTimestamp ?? 'full' });
+  log('LASTFM_SYNC_START', { contributor_id: contributorId, from: fromTimestamp ?? 'full' });
 
   // Fetch scrobbles
   const scrobbles = await getAllRecentTracks(username, apiKey, fromTimestamp);
 
   if (scrobbles.length === 0) {
-    log('LASTFM_SYNC_EMPTY', { username, contributor_id: contributorId });
+    log('LASTFM_SYNC_EMPTY', { contributor_id: contributorId });
     return {
       username,
       tracks_synced: 0,

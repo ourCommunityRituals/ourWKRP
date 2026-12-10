@@ -162,7 +162,7 @@ export async function enforceRateLimit(
       result = await consume(env.WKRP_KV, bucket, id);
     }
   } catch (err) {
-    log('RATE_LIMIT_ERROR', { bucket, error: err instanceof Error ? err.message : String(err) });
+    log('RATE_LIMIT_ERROR', { bucket, error: err instanceof Error ? err.name : typeof err });
     return null; // fail open — don't take the site down if the backend hiccups
   }
 

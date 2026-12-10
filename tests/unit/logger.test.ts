@@ -68,7 +68,9 @@ describe('logger redaction', () => {
 
 describe('logger redaction: names and usernames', () => {
   it('redacts a contributor name, a username and a Last.fm username', () => {
-    const out = captureLog(() => log('REGISTER_SUCCESS', {
+    // An event type with no allowlist entry (OW-262): this case pins the key-name redactor,
+    // which stays as the second layer under the per-event allowlist.
+    const out = captureLog(() => log('TEST', {
       id: 'c-1', name: 'Sample Person', username: 'sample', lastfm_username: 'sample-fm', role: 'contributor',
     }));
     expect(out.name).toBe('[redacted]');
@@ -101,7 +103,11 @@ describe('logger redaction: names and usernames', () => {
     const personal = [...keys].filter(
       (k) => /(^|_)(name|username|email)$/i.test(k) && !/^(playlist|venue|event|track|artist)_?name$/i.test(k)
     );
-    expect(personal.length, 'no person-naming key was found: the scan is blind').toBeGreaterThan(0);
+    // Since OW-262 no src log call carries a person-naming key at all (the allowlist forbids
+    // it), so the scan's eyes are proved on a planted call instead of on src.
+    const planted = [...`log('X', { name: n, display_name: d })`.matchAll(call)].flatMap((m) =>
+      [...m[1].matchAll(/(?:^|[,{\s])(\w+)\s*(?=[:,]|$)/g)].map((k) => k[1]));
+    expect(planted, 'the scan is blind').toEqual(expect.arrayContaining(['name', 'display_name']));
     expect(personal.filter((k) => !REDACT_KEYS.has(k.toLowerCase()))).toEqual([]);
   });
 });

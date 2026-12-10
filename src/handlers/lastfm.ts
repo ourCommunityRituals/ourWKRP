@@ -37,7 +37,7 @@ export async function handleLastfmAuthStart(request: Request, env: Env): Promise
   const callbackUrl = `${env.APP_URL}/auth/lastfm/callback`;
   const authUrl = getAuthUrl(env.LASTFM_API_KEY, callbackUrl);
 
-  log('LASTFM_AUTH_START', { userId: session.userId, callback: callbackUrl });
+  log('LASTFM_AUTH_START', { userId: session.userId });
 
   return Response.redirect(authUrl, 302);
 }
@@ -88,7 +88,6 @@ export async function handleLastfmAuthCallback(request: Request, env: Env): Prom
 
     log('LASTFM_AUTH_COMPLETE', {
       userId: session.userId,
-      lastfm_username: lastfmSession.name,
     });
 
     return Response.redirect(`${env.APP_URL}/catalog?lastfm=connected`, 302);
@@ -162,7 +161,7 @@ export async function handleLastfmSync(request: Request, env: Env): Promise<Resp
 
     return Response.json({ ok: true, sync: result });
   } catch (error) {
-    logError('LASTFM_SYNC_ERROR', error, { userId, username: lastfmSession.username });
+    logError('LASTFM_SYNC_ERROR', error, { userId });
     return Response.json(
       { ok: false, error: 'Sync failed — try again later' },
       { status: 500 },

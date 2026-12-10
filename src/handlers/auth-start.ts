@@ -31,7 +31,7 @@ export async function handleAuthStart(request: Request, env: Env): Promise<Respo
   const requestedRole = url.searchParams.get('role')?.trim();
   const role = requestedRole || 'contributor';
   if (requestedRole && !isSelfAssignableRole(requestedRole)) {
-    log('AUTH_START_INVALID', { reason: 'privileged_role', role: requestedRole });
+    log('AUTH_START_INVALID', { reason: 'privileged_role' });
     return Response.json(
       { ok: false, error: 'Sign-up role must be contributor or listener; dj and curator are granted separately' },
       { status: 400 },
@@ -48,7 +48,7 @@ export async function handleAuthStart(request: Request, env: Env): Promise<Respo
   }
 
   if (!gen || !VALID_GENERATIONS.includes(gen)) {
-    log('AUTH_START_INVALID', { reason: 'invalid_generation', gen });
+    log('AUTH_START_INVALID', { reason: 'invalid_generation' });
     return Response.json(
       { ok: false, error: `Generation must be one of: ${VALID_GENERATIONS.join(', ')}` },
       { status: 400 },
@@ -89,7 +89,7 @@ export async function handleAuthStart(request: Request, env: Env): Promise<Respo
       codeChallenge,
     );
 
-    log('AUTH_START_REDIRECT', { name: sanitizedName, gen });
+    log('AUTH_START_REDIRECT', { gen });
     return Response.redirect(authUrl, 302);
   } catch (err) {
     logError('AUTH_START_ERROR', err);

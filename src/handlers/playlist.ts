@@ -75,7 +75,7 @@ export async function handleCreatePlaylist(request: Request, env: Env): Promise<
     VALUES (?, ?, ?, ?, 0, 1, ?, datetime('now'))
   `).bind(id, auth.userId, name, description, brandId).run();
 
-  log('PLAYLIST_CREATED', { id, name, creator: auth.userId, brand_id: brandId });
+  log('PLAYLIST_CREATED', { id, creator: auth.userId, brand_id: brandId });
   await recordAudit(env, request, {
     action: 'playlist.create', resourceType: 'playlist', resourceId: id,
     outcome: 'success', actorId: auth.userId, brandId,
