@@ -1,5 +1,5 @@
 /**
- * ci.yml must not run CodeQL itself.
+ * No workflow in this repository may run CodeQL itself (ci.yml included).
  *
  * The repository scans with GitHub's default CodeQL setup (JavaScript/TypeScript, Python,
  * Actions). While the default setup is on, GitHub refuses an upload from an advanced
@@ -11,7 +11,7 @@
  * runs against the real one, so it cannot pass vacuously.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
@@ -60,8 +60,15 @@ describe('ci.yml has no advanced CodeQL configuration', () => {
   it('detector ignores other steps', () => {
     expect(codeqlProblems(SYNTHETIC('actions/checkout@abc # v7'))).toEqual([]);
   });
-  it('the real ci.yml runs no CodeQL init or analyze', () => {
-    const real = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf-8');
-    expect(codeqlProblems(real)).toEqual([]);
+  it('no real workflow file runs CodeQL init or analyze', () => {
+    const dir = join(ROOT, '.github/workflows');
+    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+    expect(files).toContain('ci.yml');
+    for (const f of files) {
+      expect({ f, problems: codeqlProblems(readFileSync(join(dir, f), 'utf-8')) }).toEqual({
+        f,
+        problems: [],
+      });
+    }
   });
 });
