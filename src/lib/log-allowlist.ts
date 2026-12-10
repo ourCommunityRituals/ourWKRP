@@ -28,7 +28,7 @@ export const LOG_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   AUTH_CALLBACK_DENIED: [],
   AUTH_CALLBACK_ERROR: [],
   AUTH_CALLBACK_INVALID: ['has_code', 'has_state'],
-  AUTH_CALLBACK_PROFILE: [],
+  AUTH_CALLBACK_PROFILE: ['fetched'],
   AUTH_CALLBACK_STATE_MISS: [],
   AUTH_CALLBACK_SUCCESS: ['contributorId', 'gen'],
   AUTH_CALLBACK_UNSAFE_REDIRECT: [],
