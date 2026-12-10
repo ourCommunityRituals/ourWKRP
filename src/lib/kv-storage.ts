@@ -7,21 +7,33 @@ import type { AuthState, SessionData, StoredTokens } from '../types';
 import { sealJSON, openAndUpgrade } from './crypto';
 import { log } from './logger';
 
+/**
+ * Log hygiene (OW-263): lines name the kind of key, never the key. Keys embed
+ * tokens and ids, so only the class goes to the log.
+ */
+function keyClass(key: string): string {
+  if (key.startsWith('wkrp:session_index:')) return 'session_index';
+  if (key.startsWith('wkrp:session:')) return 'session';
+  if (key.startsWith('wkrp:auth:')) return 'auth_state';
+  if (key.startsWith('wkrp:tokens:')) return 'tokens';
+  return 'other';
+}
+
 // Auth state (PKCE verifier + contributor info) — 10 min TTL
 export async function storeAuthState(kv: KVNamespace, state: string, data: AuthState): Promise<void> {
   const key = `wkrp:auth:${state}`;
   await kv.put(key, JSON.stringify(data), { expirationTtl: 600 });
-  log('KV_WRITE', { key, ttl: 600 });
+  log('KV_WRITE', { key_class: keyClass(key), ttl: 600 });
 }
 
 export async function getAuthState(kv: KVNamespace, state: string): Promise<AuthState | null> {
   const key = `wkrp:auth:${state}`;
   const raw = await kv.get(key);
   if (!raw) {
-    log('KV_MISS', { key });
+    log('KV_MISS', { key_class: keyClass(key) });
     return null;
   }
-  log('KV_HIT', { key });
+  log('KV_HIT', { key_class: keyClass(key) });
   return JSON.parse(raw) as AuthState;
 }
 
@@ -43,24 +55,24 @@ export async function storeSession(
   // KV rejects TTLs below 60s; floor to keep near-expiry writes valid.
   const ttl = Math.max(60, Math.floor(ttlSec));
   await kv.put(key, JSON.stringify(data), { expirationTtl: ttl });
-  log('KV_WRITE', { key, ttl });
+  log('KV_WRITE', { key_class: keyClass(key), ttl });
 }
 
 export async function getSession(kv: KVNamespace, token: string): Promise<SessionData | null> {
   const key = `wkrp:session:${token}`;
   const raw = await kv.get(key);
   if (!raw) {
-    log('KV_MISS', { key });
+    log('KV_MISS', { key_class: keyClass(key) });
     return null;
   }
-  log('KV_HIT', { key });
+  log('KV_HIT', { key_class: keyClass(key) });
   return JSON.parse(raw) as SessionData;
 }
 
 export async function deleteSession(kv: KVNamespace, token: string): Promise<void> {
   const key = `wkrp:session:${token}`;
   await kv.delete(key);
-  log('KV_DELETE', { key });
+  log('KV_DELETE', { key_class: keyClass(key) });
 }
 
 // Session index: contributor -> [session tokens]. Sessions are keyed only by an
@@ -78,7 +90,7 @@ export async function indexSession(kv: KVNamespace, userId: string, token: strin
   if (!tokens.includes(token)) tokens.push(token);
   const trimmed = tokens.slice(-SESSION_INDEX_MAX);
   await kv.put(key, JSON.stringify(trimmed), { expirationTtl: SESSION_TTL_SEC });
-  log('KV_WRITE', { key, count: trimmed.length });
+  log('KV_WRITE', { key_class: keyClass(key), count: trimmed.length });
 }
 
 export async function getSessionIndex(kv: KVNamespace, userId: string): Promise<string[]> {
@@ -98,7 +110,7 @@ export async function deleteAllSessions(kv: KVNamespace, userId: string): Promis
     await kv.delete(`wkrp:session:${token}`);
   }
   await kv.delete(`wkrp:session_index:${userId}`);
-  log('KV_DELETE', { key: `wkrp:session_index:${userId}`, revoked: tokens.length });
+  log('KV_DELETE', { key_class: 'session_index', revoked: tokens.length });
   return tokens.length;
 }
 
@@ -107,13 +119,13 @@ export async function deleteAllSessions(kv: KVNamespace, userId: string): Promis
 export async function storeTokens(kv: KVNamespace, userId: string, tokens: StoredTokens, keyB64?: string): Promise<void> {
   const key = `wkrp:tokens:${userId}`;
   await kv.put(key, await sealJSON(tokens, keyB64));
-  log('KV_WRITE', { key, expires_at: new Date(tokens.expires_at).toISOString(), encrypted: true });
+  log('KV_WRITE', { key_class: keyClass(key), expires_at: new Date(tokens.expires_at).toISOString(), encrypted: true });
 }
 
 export async function getTokens(kv: KVNamespace, userId: string, keyB64?: string): Promise<StoredTokens | null> {
   const key = `wkrp:tokens:${userId}`;
   const value = await openAndUpgrade<StoredTokens>(kv, key, keyB64);
-  log(value ? 'KV_HIT' : 'KV_MISS', { key });
+  log(value ? 'KV_HIT' : 'KV_MISS', { key_class: keyClass(key) });
   return value;
 }
 
@@ -121,7 +133,7 @@ export async function getTokens(kv: KVNamespace, userId: string, keyB64?: string
 export async function deleteTokens(kv: KVNamespace, userId: string): Promise<void> {
   const key = `wkrp:tokens:${userId}`;
   await kv.delete(key);
-  log('KV_DELETE', { key });
+  log('KV_DELETE', { key_class: keyClass(key) });
 }
 
 // Last.fm session keys — permanent (no expiry). Always encrypted at rest:
@@ -129,13 +141,13 @@ export async function deleteTokens(kv: KVNamespace, userId: string): Promise<voi
 export async function storeLastfmSession(kv: KVNamespace, contributorId: string, data: { username: string; session_key: string }, keyB64?: string): Promise<void> {
   const key = `wkrp:lastfm:${contributorId}`;
   await kv.put(key, await sealJSON(data, keyB64));
-  log('KV_WRITE', { key, encrypted: true });
+  log('KV_WRITE', { key_class: keyClass(key), encrypted: true });
 }
 
 export async function getLastfmSession(kv: KVNamespace, contributorId: string, keyB64?: string): Promise<{ username: string; session_key: string } | null> {
   const key = `wkrp:lastfm:${contributorId}`;
   const value = await openAndUpgrade<{ username: string; session_key: string }>(kv, key, keyB64);
-  log(value ? 'KV_HIT' : 'KV_MISS', { key });
+  log(value ? 'KV_HIT' : 'KV_MISS', { key_class: keyClass(key) });
   return value;
 }
 
@@ -143,14 +155,14 @@ export async function getLastfmSession(kv: KVNamespace, contributorId: string, k
 export async function deleteLastfmSession(kv: KVNamespace, contributorId: string): Promise<void> {
   const key = `wkrp:lastfm:${contributorId}`;
   await kv.delete(key);
-  log('KV_DELETE', { key });
+  log('KV_DELETE', { key_class: keyClass(key) });
 }
 
 // Right-to-erasure: purge a contributor's last-sync marker.
 export async function deleteLastSync(kv: KVNamespace, userId: string): Promise<void> {
   const key = `wkrp:last_sync:${userId}`;
   await kv.delete(key);
-  log('KV_DELETE', { key });
+  log('KV_DELETE', { key_class: keyClass(key) });
 }
 
 // Last sync timestamp
@@ -158,7 +170,7 @@ export async function storeLastSync(kv: KVNamespace, userId: string): Promise<vo
   const key = `wkrp:last_sync:${userId}`;
   const now = new Date().toISOString();
   await kv.put(key, now);
-  log('KV_WRITE', { key, value: now });
+  log('KV_WRITE', { key_class: keyClass(key), value: now });
 }
 
 export async function getLastSync(kv: KVNamespace, userId: string): Promise<string | null> {
