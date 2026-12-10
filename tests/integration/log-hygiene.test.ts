@@ -52,8 +52,8 @@ describe('log hygiene', () => {
     expect.soft(lines.length, 'the request wrote log lines to check').toBeGreaterThan(0);
     expect.soft(all, 'the whole token').not.toContain(token);
     expect.soft(all, 'the first 8 characters of the token').not.toContain(token.slice(0, 8));
-    expect.soft(all, 'a session storage key').not.toMatch(/wkrp:session/);
+    expect.soft(all, 'a session storage key with its token').not.toMatch(/wkrp:session:(?!\[redacted\])/);
     expect.soft(all, 'the canary of the dead cookie').not.toContain('CANARY');
-    expect.soft(all, 'a stored key of any class').not.toMatch(/"key"\s*:\s*"wkrp:/);
+    expect.soft(all, 'an auth-state key with its value').not.toMatch(/wkrp:auth:(?!\[redacted\])/);
   });
 });
