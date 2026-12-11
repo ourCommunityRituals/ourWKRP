@@ -146,3 +146,38 @@ export const LOG_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   TOKEN_REFRESH_SUCCESS: ['expires_in', 'userId'],
   TOKEN_VALID: ['expires_in_ms', 'userId'],
 };
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const WORD = /^[a-z][a-z0-9_]{0,39}$/;
+const ORIGIN = /^https?:\/\/[A-Za-z0-9.-]{1,100}(:\d{1,5})?$/;
+const isCount = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * The shape an allowed key's value must have (OW-265). A value that does not fit is
+ * replaced in the line, never logged. Only keys that could hold text a caller or a
+ * request controls are listed; opaque ids and counts elsewhere stay as they are.
+ */
+export const LOG_VALUE_SHAPES: Readonly<Record<string, Readonly<Record<string, (v: unknown) => boolean>>>> = {
+  CATALOG_QUERY: {
+    brand_id: (v) => typeof v === 'string' && ID.test(v),
+    conditions: isCount,
+    limit: isCount,
+    has_search: (v) => typeof v === 'boolean',
+  },
+  CATALOG_EXPORT: {
+    brand_id: (v) => typeof v === 'string' && ID.test(v),
+    user: (v) => typeof v === 'string' && ID.test(v),
+    format: (v) => typeof v === 'string' && WORD.test(v),
+  },
+  AUTH_START_INVALID: { reason: (v) => typeof v === 'string' && WORD.test(v) },
+  LINKED_ACCOUNT_CONFLICT: {
+    reason: (v) => typeof v === 'string' && WORD.test(v),
+    platform: (v) => typeof v === 'string' && WORD.test(v),
+    contributorId: (v) => typeof v === 'string' && ID.test(v),
+  },
+  // The origin header is attacker-controlled: only scheme, host and port may pass.
+  CSRF_ORIGIN_BLOCKED: {
+    method: (v) => typeof v === 'string' && /^[A-Z]{3,10}$/.test(v),
+    origin: (v) => v === null || (typeof v === 'string' && ORIGIN.test(v)),
+  },
+};

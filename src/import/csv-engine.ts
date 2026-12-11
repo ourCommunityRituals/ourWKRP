@@ -195,7 +195,8 @@ export async function importCsv(
     }
   } catch (err) {
     logError('IMPORT_ERROR', err, { contributorId, format });
-    result.errors.push(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
+    // A fixed string: the thrown message can carry values and the response is returned to the caller.
+    result.errors.push('Import failed. Try again in a moment.');
   }
 
   result.duration_ms = Date.now() - start;
