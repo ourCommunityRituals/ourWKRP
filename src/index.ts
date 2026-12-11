@@ -22,7 +22,7 @@ export default {
     try {
       return await route(request, env);
     } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
+      const error = err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(err.name) ? err.name : 'Error';
       // Origin and path only: a query string can carry credentials (the OAuth callback's
       // code and state), and this line goes to retained Workers Logs.
       const { origin, pathname } = new URL(request.url);

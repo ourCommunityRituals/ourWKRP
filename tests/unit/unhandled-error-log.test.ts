@@ -42,9 +42,10 @@ describe('unhandled error log line', () => {
     expect(payload.url).toBe('https://wkrp.example.test/import/c1');
   });
 
-  it('keeps the method and the error message', async () => {
+  it('keeps the method and the error class, not the message', async () => {
     const { payload } = await unhandledLine('https://wkrp.example.test/health');
     expect(payload.method).toBe('GET');
-    expect(payload.error).toBe('kv unavailable');
+    expect(payload.error).toBe('Error');
+    expect(JSON.stringify(payload)).not.toContain('kv unavailable');
   });
 });

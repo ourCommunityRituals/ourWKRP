@@ -112,8 +112,7 @@ async function pushToSpotify(
       return { platform: 'spotify', saved: true };
     }
 
-    const errorText = await response.text();
-    logError('PUSH_SPOTIFY_FAILED', new Error(errorText), { userId, trackId, status: response.status });
+    logError('PUSH_SPOTIFY_FAILED', new Error(`Push failed: ${response.status}`), { userId, trackId, status: response.status });
     return { platform: 'spotify', saved: false, error: `Spotify API ${response.status}` };
   } catch (error) {
     logError('PUSH_SPOTIFY_ERROR', error, { userId, trackId });

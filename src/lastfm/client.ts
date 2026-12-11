@@ -42,7 +42,7 @@ async function lastfmFetch<T>(
       const data = await response.json() as T & { error?: number; message?: string };
       // Last.fm returns 200 with error object for API errors
       if (data.error) {
-        throw new Error(`Last.fm API error ${data.error}: ${data.message}`);
+        throw new Error(`Last.fm API error ${data.error}`);
       }
       return data;
     }
@@ -54,9 +54,8 @@ async function lastfmFetch<T>(
       continue;
     }
 
-    const errorBody = await response.text();
-    logError('LASTFM_API_ERROR', new Error(`${response.status}: ${errorBody}`), {});
-    throw new Error(`Last.fm API error ${response.status}: ${errorBody}`);
+    logError('LASTFM_API_ERROR', new Error(`${response.status}`), {});
+    throw new Error(`Last.fm API error ${response.status}`);
   }
 
   throw new Error(`Last.fm API failed after ${MAX_RETRIES} retries`);
@@ -129,7 +128,7 @@ export async function getSession(
   const data = await response.json() as { session?: LastfmSession; error?: number; message?: string };
 
   if (data.error || !data.session) {
-    throw new Error(`Last.fm auth failed: ${data.message ?? 'No session returned'}`);
+    throw new Error(`Last.fm auth failed${data.error ? ` (${data.error})` : ''}`);
   }
 
   log('LASTFM_SESSION_OBTAINED', {});

@@ -62,7 +62,8 @@ describe('logger redaction', () => {
     const out = captureError(() => logError('ERR', new Error('boom'), { email: 'x@y.com', code: 500 }));
     expect(out.email).toBe('[redacted]');
     expect(out.code).toBe(500);
-    expect(out.error).toBe('boom');
+    expect(out.error).toBe('Error');
+    expect(JSON.stringify(out)).not.toContain('boom');
   });
 });
 
