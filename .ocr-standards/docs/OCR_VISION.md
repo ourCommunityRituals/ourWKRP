@@ -141,6 +141,16 @@ OA serves at every scale: corridor, venue, partner, individual creator. Every DJ
 
 **A premium solution-architecting service.** The flywheel does not just spin up default instances — it is a **solution-architecting tool**. Pairing OSM's API + elements with **specs** stands up **custom front ends fast, for a premium** — OCR can build bespoke client sites for a fee on top of the core platform. Example (OA / named class): a DJ stands up a site in the infra, captures per-song QR scans during a set, and the SharedReport — promotion, shown interest, captured setlist traffic — is both the value proof and the upsell path from small venues to larger ones. Generalizes to any arts exploration: art walks, farmers markets, and beyond.
 
+### 6.4.1 The community loop (framing added 2026-12-11)
+
+This is a third thing, not the OSM + OA mechanism above and not OSE's event lifecycle (section 9). It is the loop a community runs on the platform. Plain wording, from the owner's 2026-12-11 statement:
+
+- **Three ways to take part.** Each person decides how: anonymously, plant your flag, or in the crowd. The plain wording is the owner's; the original three choices are in `docs/CHOICE-INVARIANTS.md` and ADR-018, and which of them "in the crowd" names is still open (section 10).
+- **Two sides, one front door for looks.** OSE (or OSG, which inherits OSE) is the anonymous side that brings the events. OW is the named, plant-your-flag side. OA is the self-service application where a business or DJ customizes its own front end (section 6.4).
+- **The same people run the loop.** The DJs, hosts and regulars who use the platform are also the ones who play and run the events. What a DJ's audience likes comes back as anonymous counts in the SharedReport, which a DJ can take to sponsors (`docs/proposals/PROPOSAL_game-rulebooks-and-templates.md`, section 3.4). The people at the top pull the next level up (same file, section 3.5).
+- **It repeats at every size.** A venue, a street, a town, the next town. Where a place's loop closes, it becomes a Ring (section 9).
+- **What stays true.** Counts only, never who; the under-5 floor; music is off at launch (OW-224) and other services are links only. Paying a person at the time of a set, and recorded sets, are not part of this section: they wait on the lawyer (section 10).
+
 ### 6.5 Platform symmetry — OSE and OW
 
 OSE and OW are **parallel platforms with opposite identity invariants**, sharing architecture and brand but not databases.
@@ -278,6 +288,11 @@ Full doctrine: `LOCKED_NCR_Methodology_v1.3`.
 - **Sponsor schema vertical field** — per code review, the sponsor schema does not yet record which entity-type/vertical the sponsor belongs to. Decide whether to add (v1.2.0 contract bump + D1 migration) or rely on the entity-agnostic Triangle wrapper alone.
 - **Apple Developer license (OW)** — application status, timeline, fallback if denied.
 - **OW cross-arts expansion** — scan to vote opens OW to any entry the organizer sets up (2026-11-24); music is one part behind a switch. Still open: roadmap and triggers for visual arts, performance, literature.
+- **Prospective DJ or radio-business clients (2026-12-11)** — a business that serves DJs could offer the OSE/OW combination to its own client base. Its DJs would customize their own front ends through OA while the business keeps its own services. Status: idea only; no agreement, owner decision or licensing review yet. What a business sees about its audience is counts only on OSE (floor of 5, never who); a named person appears only where they choose it on OW. No prospect is named in this repository.
+- **Paying DJs at the time of a set; recorded sets** — not in scope until counsel answers: a payout between people is a marketplace question (ADR-017) and recorded sets raise music licensing (OW-224 keeps music off).
+- **Neighbourhood group (Layer 2)** — the owner's word for a small, opt-in, growing group of nearby people and places linked by consent. Not "circle" (Ring is taken). Idea only; not defined in this repo yet. It is the human side of a Ring; the Ring itself stays a measured loop of places.
+- **Ring wording** — section 9 defines a Ring as the self-sustaining local loop, and `ourEventRings/ncr/compute.py` defines it as 3 or more cells linked both ways across 2 or more seasons. The owner's "when you go somewhere it's a ring" and "a Ring heads down the corridor to start the next" need one agreed wording: any place, or a place whose loop has started.
+- **"In the crowd" (choice wording)** — which of the three choices it names: do not interact (choice 1), or counted anonymously (choice 2).
 - **QR code routing rules (OW → SharedReports)** — when anonymous vs. named. Per-set, per-DJ, per-corridor?
 - **OSE drift** — OSE CLAUDE.md says "5 MVP Surfaces" but should be 6 to match this document and OSE's own SURFACES.md. OSE's product VISION lives at `docs/features/VISION.md` rather than `docs/OCR_VISION.md` per the four-files invariant.
 
@@ -286,5 +301,6 @@ Full doctrine: `LOCKED_NCR_Methodology_v1.3`.
 *Last updated: 2026-04-14 (v2 — code-matched rewrite. Architecture mirrors `ourSharedEvents/tests/e2e/0-architecture/`. Earlier inventions removed.)*
 *Edited 2026-11-28: §2 adds who the experiment serves (academic control for privacy-based social-science data; research does not steer product design). Awaiting human review.*
 *Edited 2026-11-24: OW is the named, plant-your-flag side; solo or team profiles; scan to vote (OSE ADR-040 decision 12); music behind a switch (OCR-229). Awaiting human review.*
+*Edited 2026-12-11: section 6.4.1 (the community loop) and five open decisions in section 10 added. Awaiting human review.*
 *Owner: Matt*
 *Status: DRAFT — awaiting review. Source-of-truth version remains `OCR_VISION.md`.*
