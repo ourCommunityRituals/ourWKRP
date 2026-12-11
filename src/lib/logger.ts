@@ -9,7 +9,7 @@
  * search terms and display names must not be retained by default.
  */
 
-import { LOG_ALLOWLIST } from './log-allowlist';
+import { LOG_ALLOWLIST, LOG_VALUE_SHAPES } from './log-allowlist';
 
 /**
  * Keys whose values are redacted anywhere they appear in a log payload.
@@ -70,7 +70,10 @@ function applyAllowlist(type: string, data: Record<string, unknown>): Record<str
     if (k === 'timestamp') kept[k] = v;
     // `error` on a log line is an error class (RangeError), never message text.
     else if (k === 'error' && allowed.includes(k)) kept[k] = typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(v) ? v : '[not a class]';
-    else if (allowed.includes(k)) kept[k] = v;
+    else if (allowed.includes(k)) {
+      const fits = LOG_VALUE_SHAPES[type]?.[k];
+      kept[k] = fits && !fits(v) ? '[not the expected shape]' : v;
+    }
     else dropped.push(k);
   }
   if (dropped.length) kept.dropped_keys = dropped;
