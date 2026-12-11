@@ -172,9 +172,9 @@ export const SHAPES = {
   flag: (v: unknown) => typeof v === 'boolean',
   http: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 599,
   iso: str(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/),
-  cron: str(/^[0-9*\/,\- ]{1,40}$/),
+  cron: str(/^[0-9*/, -]{1,40}$/),
   kvkey: str(new RegExp(`^wkrp:(${KV_FAMILY_ALTERNATION}):[A-Za-z0-9_:\\[\\]-]{1,120}$`)),
-  apipath: str(/^\/[A-Za-z0-9_\/.-]{0,160}$/),            // a Spotify API path, no query
+  apipath: str(/^\/[A-Za-z0-9_/.-]{0,160}$/),            // a Spotify API path, no query
   route: isRoutePattern,
   origin: (v: unknown) => v === null || str(/^https?:\/\/[A-Za-z0-9.-]{1,100}(:\d{1,5})?$/)(v),
   method: str(/^[A-Z]{3,10}$/),
