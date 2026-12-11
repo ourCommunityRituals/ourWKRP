@@ -124,6 +124,9 @@ describe('session and logout under stock conditions', () => {
   });
 
   it('S5d a legacy session whose backfill cannot be saved gets a clean 503 from the session route, never a raw 500', async () => {
+    // An environment with no cutoff: staging refuses a session with no creation time outright (S5e).
+    const stagingName = rig.env.WORKER_ENV;
+    rig.env.WORKER_ENV = 'dev';
     const { cookie, token } = await signedIn();
     const key = `wkrp:session:${token}`;
     const stored = JSON.parse((await realKv.get(key))!) as Record<string, unknown>;
@@ -137,6 +140,17 @@ describe('session and logout under stock conditions', () => {
     expect.soft(res.headers.get('Retry-After')).toBe('1');
     expect.soft(res.headers.get('Set-Cookie'), 'the cookie is kept').toBeNull();
     expect.soft((await me(cookie)).status, 'the retry works once writes work').toBe(200);
+    rig.env.WORKER_ENV = stagingName;
+  });
+
+  it('S5e on staging a session with no creation time is refused like an unknown one', async () => {
+    const { cookie, token } = await signedIn();
+    const key = `wkrp:session:${token}`;
+    const stored = JSON.parse((await realKv.get(key))!) as Record<string, unknown>;
+    delete stored.createdAt;
+    await realKv.put(key, JSON.stringify(stored), { expirationTtl: 3600 });
+    expect.soft((await me(cookie)).status).toBe(401);
+    expect.soft(await realKv.get(key), 'nothing is deleted').not.toBeNull();
   });
 
   it('S6 logout when the store cannot delete: a 503, the cookie kept, and a retry then ends the session', async () => {

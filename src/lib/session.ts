@@ -9,13 +9,30 @@
  * the hard cap rather than resetting to a rolling 30 days.
  */
 
-import type { SessionData } from '../types';
+import type { Env, SessionData } from '../types';
 import { getSession, storeSession, deleteSession } from './kv-storage';
 import { log } from './logger';
 
 export const SESSION_ABSOLUTE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days inactivity
 const SESSION_TOUCH_MS = 60 * 60 * 1000; // only persist lastSeenAt hourly
+
+/**
+ * "Sessions valid after", per environment (OW-263 follow-up). A session made before this time,
+ * or with no creation time, is refused as if it were unknown. Staging's is the time the log fix
+ * reached staging (the deploy step of the run for the merge of PR 179). Production has none:
+ * whether to refuse its old sessions is a separate owner decision. Nothing is listed or deleted;
+ * the old keys run out on their own (30-day cap, 7-day idle).
+ */
+export const SESSIONS_VALID_AFTER: Readonly<Record<string, string>> = {
+  staging: '2026-12-10T15:50:11Z',
+};
+
+/** The cutoff for this environment as epoch milliseconds, or undefined when it has none. */
+export function sessionsValidAfter(env: Partial<Pick<Env, 'WORKER_ENV'>>): number | undefined {
+  const iso = SESSIONS_VALID_AFTER[env.WORKER_ENV ?? ''];
+  return iso === undefined ? undefined : Date.parse(iso);
+}
 
 export type SessionCheck =
   | { ok: true; session: SessionData }
@@ -32,15 +49,21 @@ export function newSessionData(
 /**
  * Validate a session token: KV hit + idle/absolute timeout. Expired sessions
  * are deleted. Backfills lifetime anchors for sessions written before they
- * existed (treats "now" as both anchors), then re-stamps on the next touch.
+ * existed (treats "now" as both anchors), then re-stamps on the next touch. When `validAfter`
+ * is given, a session made before it, or with no creation time, is refused as unknown.
  */
 export async function validateSession(
   kv: KVNamespace,
   token: string,
   now: number = Date.now(),
+  validAfter?: number,
 ): Promise<SessionCheck> {
   const session = await getSession(kv, token);
   if (!session) return { ok: false, reason: 'absent' };
+  // Same answer as an unknown token, and nothing is deleted or written.
+  if (validAfter !== undefined && (session.createdAt === undefined || session.createdAt < validAfter)) {
+    return { ok: false, reason: 'absent' };
+  }
 
   const createdAt = session.createdAt ?? now;
   const lastSeenAt = session.lastSeenAt ?? now;

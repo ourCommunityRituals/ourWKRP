@@ -98,12 +98,14 @@ describe('requireSession', () => {
     expect(response.status).toBe(401);
   });
 
+  // An environment with no cutoff (staging refuses legacy sessions outright; tests/unit/session-cutoff.test.ts).
   it('answers 503 with Retry-After when a legacy session cannot be saved, and 401 for an expired one (OW-240)', async () => {
+    const devEnv = { ...env, WORKER_ENV: 'dev' } as Env;
     await kv.put('wkrp:session:legacy', JSON.stringify({ userId: 'u', name: 'x', gen: 'g', brand_id: 'wkrp' }));
     vi.mocked(kv.put).mockRejectedValueOnce(new Error('kv down'));
     const out = (await requireSession(
       new Request('http://localhost:8787/api/x', { headers: { Cookie: 'wkrp_session=legacy' } }),
-      env,
+      devEnv,
     )) as Response;
     expect(out.status).toBe(503);
     expect(out.headers.get('Retry-After')).toBe('1');
@@ -112,7 +114,7 @@ describe('requireSession', () => {
     await kv.put('wkrp:session:old', JSON.stringify({ ...sessionData, createdAt: 1, lastSeenAt: 1 }));
     const gone = (await requireSession(
       new Request('http://localhost:8787/api/x', { headers: { Cookie: 'wkrp_session=old' } }),
-      env,
+      devEnv,
     )) as Response;
     expect(gone.status).toBe(401);
     expect(await gone.json()).toEqual({ ok: false, error: 'Session expired' });
