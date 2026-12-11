@@ -87,15 +87,27 @@ export function log(type: string, data: Record<string, unknown>): void {
   }));
 }
 
+/** A class name or a code is logged only when it is a plain identifier of bounded length. */
+const CLASS_SHAPE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const CODE_SHAPE = /^[A-Z][A-Z0-9_]{0,39}$/;
+
+/**
+ * Log an error as its class and, where it has one, a short stable code (OW-264). Never the
+ * message and never the stack: a message can carry a provider's response body, a key or a
+ * name, and a stack repeats the message. The `type` and the context say where and why.
+ */
 export function logError(type: string, error: unknown, context?: Record<string, unknown>): void {
-  const message = error instanceof Error ? error.message : String(error);
-  const stack = error instanceof Error ? error.stack : undefined;
+  const cls = error instanceof Error
+    ? (CLASS_SHAPE.test(error.name) ? error.name : 'Error')
+    : 'NonError';
+  const rawCode = error instanceof Error ? (error as { code?: unknown }).code : undefined;
+  const code = typeof rawCode === 'string' && CODE_SHAPE.test(rawCode) ? rawCode : undefined;
   const safe = context ? (redact(applyAllowlist(type, context)) as Record<string, unknown>) : undefined;
   console.error(JSON.stringify({
     type,
     service: 'ourwkrp',
-    error: message,
-    stack,
+    error: cls,
+    ...(code ? { error_code: code } : {}),
     ...safe,
     timestamp: new Date().toISOString(),
   }));

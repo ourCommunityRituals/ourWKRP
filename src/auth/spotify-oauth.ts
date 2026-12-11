@@ -110,11 +110,10 @@ export async function exchangeCodeForTokens(
   });
 
   if (!response.ok) {
-    const errorBody = await response.text();
     logError('OAUTH_TOKEN_ERROR', new Error(`Token exchange failed: ${response.status}`), {
       status: response.status,
     });
-    throw new Error(`Spotify token exchange failed: ${response.status} — ${errorBody}`);
+    throw new Error(`Spotify token exchange failed: ${response.status}`);
   }
 
   const tokens = await response.json() as SpotifyTokenResponse;

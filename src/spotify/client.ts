@@ -42,8 +42,9 @@ export class SpotifyApiError extends Error {
   readonly code: SpotifyErrorCode;
   readonly permanent: boolean;
 
-  constructor(status: number, path: string, body: string) {
-    super(`Spotify API error ${status}: ${body}`);
+  // The response body is never put in the message: a message reaches logs and callers.
+  constructor(status: number, path: string, _body: string) {
+    super(`Spotify API error ${status}`);
     this.name = 'SpotifyApiError';
     this.status = status;
     this.path = path;
@@ -106,7 +107,7 @@ async function spotifyFetch<T>(
       throw new SpotifyApiError(403, path, errorBody);
     }
 
-    logError('SPOTIFY_API_ERROR', new Error(`${response.status}: ${errorBody}`), { path });
+    logError('SPOTIFY_API_ERROR', new Error(`${response.status}`), { path });
     throw new SpotifyApiError(response.status, path, errorBody);
   }
 
