@@ -149,6 +149,8 @@ export const LOG_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
 };
 
 import { isRoutePattern } from './route-pattern';
+import { SAFE_ID_RE } from './ids';
+import { KV_FAMILY_ALTERNATION } from './kv-families';
 
 type Shape = (v: unknown) => boolean;
 
@@ -158,7 +160,10 @@ const any = (...shapes: Shape[]): Shape => (v) => shapes.some((f) => f(v));
 
 /** The shapes a log value may have. Anything else is replaced in the line. */
 export const SHAPES = {
-  id: str(/^[A-Za-z0-9_-]{1,64}$/),                       // an opaque id of ours
+  uuid: str(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i), // an id of ours
+  eventId: str(SAFE_ID_RE),                               // an OSE event id
+  requestId: str(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16}-[A-Z]{3})$/i), // a uuid or a cf-ray
+  brand: str(/^[a-z][a-z0-9-]{0,29}$/),                   // a brand id
   token: str(/^[A-Za-z0-9_=.-]{1,100}$/),                 // an opaque id from outside (ISRC, snapshot)
   word: str(/^[a-z][a-z0-9_]{0,39}$/),                    // a lower-case identifier
   verb: str(/^[a-z][a-z_]{0,29}(\.[a-z][a-z_]{0,29}){0,3}$/), // a dotted audit verb
@@ -168,7 +173,7 @@ export const SHAPES = {
   http: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 599,
   iso: str(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/),
   cron: str(/^[0-9*\/,\- ]{1,40}$/),
-  kvkey: str(/^wkrp:[a-z_]{1,20}:[A-Za-z0-9_:\[\]-]{1,120}$/),
+  kvkey: str(new RegExp(`^wkrp:(${KV_FAMILY_ALTERNATION}):[A-Za-z0-9_:\\[\\]-]{1,120}$`)),
   apipath: str(/^\/[A-Za-z0-9_\/.-]{0,160}$/),            // a Spotify API path, no query
   route: isRoutePattern,
   origin: (v: unknown) => v === null || str(/^https?:\/\/[A-Za-z0-9.-]{1,100}(:\d{1,5})?$/)(v),
@@ -185,13 +190,15 @@ const wordOrCount = any(SHAPES.word, SHAPES.count);
  */
 const KEY_SHAPES: Readonly<Record<string, Shape>> = {
   // ids of ours
-  contributorId: SHAPES.id, contributor_id: SHAPES.id, contributor: SHAPES.id, creator: SHAPES.id,
-  dj_id: SHAPES.id, id: SHAPES.id, listener_id: SHAPES.id, listener: SHAPES.id, listenerId: SHAPES.id,
-  track_id: SHAPES.id, trackId: SHAPES.id, actor_id: SHAPES.id, request_id: SHAPES.id,
-  resource_id: SHAPES.id, playlist_id: SHAPES.id, playlist: SHAPES.id, set_id: SHAPES.id,
-  playback_event_id: SHAPES.id, event_id: SHAPES.id, userId: SHAPES.id, sessionUser: SHAPES.id,
-  brand_id: SHAPES.id, user: SHAPES.id,
+  contributorId: SHAPES.uuid, contributor_id: SHAPES.uuid, contributor: SHAPES.uuid, creator: SHAPES.uuid,
+  dj_id: SHAPES.uuid, id: SHAPES.uuid, listener_id: SHAPES.uuid, listener: SHAPES.uuid, listenerId: SHAPES.uuid,
+  track_id: SHAPES.uuid, trackId: SHAPES.uuid, actor_id: SHAPES.uuid, request_id: SHAPES.requestId,
+  resource_id: SHAPES.uuid,  set_id: SHAPES.uuid,
+  playback_event_id: SHAPES.eventId, event_id: SHAPES.eventId, userId: SHAPES.uuid, sessionUser: SHAPES.uuid,
+  brand_id: SHAPES.brand, user: SHAPES.uuid,
   // opaque ids from outside
+  // a playlist id is ours (uuid) or Spotify's (a bounded token), so it takes the wider shape
+  playlist_id: SHAPES.token, playlist: SHAPES.token,
   trackIsrc: SHAPES.token, appleMusicId: SHAPES.token, snapshot: SHAPES.token,
   // fixed lists and words
   role: oneOf('dj', 'curator', 'listener', 'admin'), gen: oneOf('founder', 'gen2', 'gen3'),

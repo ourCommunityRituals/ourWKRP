@@ -10,6 +10,7 @@
  */
 
 import { LOG_ALLOWLIST, SHAPES, shapeFor } from './log-allowlist';
+import { CREDENTIAL_FAMILY_PREFIXES } from './kv-families';
 
 /**
  * Keys whose values are redacted anywhere they appear in a log payload.
@@ -36,7 +37,7 @@ export const REDACT_KEYS = new Set([
  * token or an OAuth state value). The prefix stays so logs still say which kind
  * of key was touched; the credential part is replaced.
  */
-export const CREDENTIAL_KEY_PREFIXES = ['wkrp:session:', 'wkrp:auth:'];
+export const CREDENTIAL_KEY_PREFIXES: readonly string[] = CREDENTIAL_FAMILY_PREFIXES;
 
 function maskCredentialKey(value: string): string {
   for (const prefix of CREDENTIAL_KEY_PREFIXES) {
