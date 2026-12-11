@@ -33,19 +33,19 @@ const BANNED_COUNT_TERMS = [
 ];
 
 describe('Invariant uniform_count_floor (OW facet) — listener counts are floored, honestly named', () => {
-  it('the floor library exists with the uniform K and both enforcement shapes', () => {
+  it('the floor library takes the shared core from @ocr/floor and keeps OW\'s own shapes', () => {
     const lib = read('lib/count-floor.ts');
-    expect(lib).toMatch(/export const COUNT_FLOOR = 5/);
-    expect(lib).toMatch(/export function applyCountFloor/);
+    // The five shared names and K come from the one package (item 1 of the seven, 11 Dec 2026).
+    expect(lib).toMatch(/from '@ocr\/floor'/);
+    for (const name of ['COUNT_FLOOR', 'applyCountFloor', 'publishCount', 'roundForPublish', 'floorTotalOfParts'])
+      expect(lib, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
+    // OW's own enforcement shapes stay here.
     expect(lib).toMatch(/export function dropSubFloorRows/);
     expect(lib).toMatch(/export function sumContributingBuckets/);
-    expect(lib).toMatch(/export function floorTotalOfParts/);
     expect(lib).toMatch(/export function floorAcrossCuts/);
     expect(lib).toMatch(/export function withheldText/);
-    expect(lib).toMatch(/export function publishCount/);
-    expect(lib).toMatch(/export function roundForPublish/);
-    // K is defined once: no other literal floor in the library.
-    expect(lib.match(/= 5\b/g)).toHaveLength(1);
+    // K is defined once, in the package: no literal floor in this library.
+    expect(lib.match(/= 5\b/g)).toBeNull();
   });
 
   it('no handler publishes a count of the rows it left out (OW-212)', () => {

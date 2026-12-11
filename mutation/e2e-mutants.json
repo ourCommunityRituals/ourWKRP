@@ -10,7 +10,7 @@
     {
       "id": "count-floor-gate-off",
       "rule": "Never who, only how many: a count under 5 is withheld and reads \"Fewer than 5\".",
-      "file": "src/lib/count-floor.ts",
+      "file": "../packages/floor/src/index.ts",
       "find": "if (n < floor) return { count: null, suppressed: true, floor };",
       "replace": "if (false) return { count: null, suppressed: true, floor };",
       "kill": ["tests/e2e/withheld-counts.spec.ts"]
