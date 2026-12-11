@@ -1,0 +1,107 @@
+# CI skip rule (stg.ourwkrp.com): write, check or remove the rule that lets the post-deploy smoke
+# through the Cloudflare edge by its X-OCR-CI header. The rule is written by
+# scripts/ci/cf-waf-stg-ci-skip.mjs. This workflow runs it from GitHub, so the owner applies
+# the rule without a terminal of their own (CLAUDE.md, "Environment: staging, not the owner's
+# computer"). Same pattern as ourSharedEvents' stg-ci-edge-rule.yml, on this repo's own zone.
+#
+# Dispatch by hand only. Three actions:
+#   dry-run  reads the zone and prints the rule it would write. Writes nothing.
+#   apply    writes the rule. Needs the confirm box to read APPLY. Then re-run CI on main and read the Smoke step.
+#   remove   deletes the rule. Needs the confirm box to read APPLY.
+#
+# stg only. Secrets: CLOUDFLARE_WAF_EDIT_TOKEN (Zone > Zone WAF > Edit and Zone > Zone > Read on
+# the ourwkrp.com zone only, never the OSE zone's token) and OCR_CI_EDGE_TOKEN (the value the
+# smoke sends in X-OCR-CI; the same value is also a secret of the `staging` environment).
+# Both are only in the step that uses them. The script never prints either value.
+
+name: stg ci edge rule (ourWKRP)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'dry-run prints the rule and writes nothing; apply writes it; remove deletes it'
+        type: choice
+        options:
+          - dry-run
+          - apply
+          - remove
+        default: dry-run
+      confirm:
+        description: 'Type APPLY to apply or remove. Leave empty for a dry run.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stg-ci-edge-rule
+  cancel-in-progress: false
+
+jobs:
+  rule:
+    name: 'CI skip rule on stg'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The secrets live in this environment, which needs Matt's approval and only the main
+    # branch (Jon, 2026-12-10): a dispatch of a modified copy from another branch cannot read them.
+    environment: stg-edge
+    steps:
+      # The inputs reach the shell through env, never by being written into a
+      # script, so nothing typed in the form can run as a command.
+      - name: Check the request
+        env:
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          case "$ACTION" in
+            dry-run) ;;
+            apply|remove)
+              if [ "$CONFIRM" != "APPLY" ]; then
+                echo "::error::To $ACTION the rule, type APPLY in the confirm box. Nothing was written."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unknown action. Nothing was written."
+              exit 2
+              ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Rule
+        timeout-minutes: 2
+        env:
+          ACTION: ${{ inputs.action }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WAF_EDIT_TOKEN }}
+          OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The environment secret CLOUDFLARE_WAF_EDIT_TOKEN is not set. Nothing was written."
+            exit 1
+          fi
+          if [ "$ACTION" != "remove" ] && [ -z "$OCR_CI_EDGE_TOKEN" ]; then
+            echo "::error::The environment secret OCR_CI_EDGE_TOKEN is not set. Nothing was written."
+            exit 1
+          fi
+          case "$ACTION" in
+            dry-run) set -- ;;
+            apply) set -- --apply ;;
+            remove) set -- --remove --apply ;;
+            *) exit 2 ;;
+          esac
+          {
+            echo "## CI skip rule: $ACTION"
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          node scripts/ci/cf-waf-stg-ci-skip.mjs "$@" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
