@@ -25,12 +25,21 @@
  *   BASE_URL=https://host npm run smoke      (URL via env)
  */
 import { versionMatches } from './ci/release-version.mjs';
+import { withEdgeHeader } from './ci/edge-header.mjs';
 
 const BASE = (process.env.BASE_URL || process.argv[2] || '').replace(/\/$/, '');
 if (!BASE) {
   console.error('✗ A base URL is required: `npm run smoke:staging`, `node scripts/smoke.mjs https://host`, or BASE_URL=https://host npm run smoke');
   process.exit(2);
 }
+
+// Every request goes through here. On https://stg.ourwkrp.com (and only there) it carries the
+// X-OCR-CI header from OCR_CI_EDGE_TOKEN so the Cloudflare edge rule lets it through, and it never
+// follows a redirect with that header. Elsewhere, and without the variable, nothing changes.
+const send = (path, init) => {
+  const url = `${BASE}${path}`;
+  return fetch(url, withEdgeHeader(url, init));
+};
 
 // fetch() rejects with a bare "fetch failed" and keeps the real reason on err.cause.
 // With a coded cause no response arrived, so the check never saw the control. Any
@@ -63,7 +72,7 @@ const ENV_NAMES = { stg: 'staging', prod: 'production' };
 // A deploy that kept the old Worker, or reached the other environment, fails here.
 if (process.env.EXPECT_SHA) {
   await check('the deployed version is this commit', async () => {
-    const res = await fetch(`${BASE}/health`);
+    const res = await send('/health');
     assert(res.status === 200, `GET /health -> ${res.status}`);
     const body = await res.json();
     assert(versionMatches(body.version, process.env.EXPECT_SHA, process.env.EXPECT_ENV || undefined),
@@ -82,7 +91,7 @@ await check('rate-limiter reports a live backend (kv or durable)', async () => {
   // upgrade. Both are live controls — the real liveness proof is the 429-under-burst
   // check below, which is backend-agnostic. Here we only assert /health reports a
   // *recognized* backend, so an unset/garbage value still fails the deploy.
-  const res = await fetch(`${BASE}/health`);
+  const res = await send('/health');
   assert(res.status === 200, `GET /health -> ${res.status}`);
   const body = await res.json();
   assert(body.rate_limiter === 'kv' || body.rate_limiter === 'durable',
@@ -90,20 +99,20 @@ await check('rate-limiter reports a live backend (kv or durable)', async () => {
 });
 
 await check('HTML page sets nonce CSP (no script unsafe-inline)', async () => {
-  const res = await fetch(`${BASE}/`, { redirect: 'manual' });
+  const res = await send('/', { redirect: 'manual' });
   const csp = res.headers.get('content-security-policy') || '';
   assert(csp.includes('nonce-'), `page CSP has no nonce: "${csp}"`);
   assert(!/script-src[^;]*'unsafe-inline'/.test(csp), `page CSP still allows inline script: "${csp}"`);
 });
 
 await check('JSON response uses default CSP script-src none', async () => {
-  const res = await fetch(`${BASE}/api/tracks`);
+  const res = await send('/api/tracks');
   const csp = res.headers.get('content-security-policy') || '';
   assert(/script-src\s+'none'/.test(csp), `JSON CSP missing script-src 'none': "${csp}"`);
 });
 
 await check('cross-origin mutation is rejected (CSRF origin check)', async () => {
-  const res = await fetch(`${BASE}/api/playlists`, {
+  const res = await send('/api/playlists', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
     body: JSON.stringify({ name: 'smoke' }),
@@ -116,7 +125,7 @@ await check('rate limiter returns 429 under burst', async () => {
   // auth bucket: 20 req / 60s. Fire enough to trip it from one client IP.
   let saw429 = false;
   for (let i = 0; i < 30 && !saw429; i++) {
-    const res = await fetch(`${BASE}/auth/start`, { redirect: 'manual' });
+    const res = await send('/auth/start', { redirect: 'manual' });
     if (res.status === 429) saw429 = true;
   }
   assert(saw429, 'no 429 after 30 requests to /auth/start — rate limit not enforced');

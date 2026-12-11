@@ -575,13 +575,18 @@ jobs:
       # Runtime control-liveness proof (T3): hit the deployed Worker and assert
       # the controls actually FIRE — recognized rate-limiter backend, CSP nonce,
       # JSON script-src 'none', cross-origin 403, 429-under-burst. A dormant
-      # control fails the deploy here, not silently in production. No secrets —
-      # it only touches the public URL.
+      # control fails the deploy here, not silently in production. It touches only the
+      # public URL; its one secret is the edge header named below.
       - name: Smoke — prove controls are live (staging)
         run: npm run smoke:staging
         env:
           EXPECT_SHA: ${{ github.sha }}
           EXPECT_ENV: stg
+          # The Cloudflare edge challenges GitHub runners on stg.ourwkrp.com. The secret header
+          # below is the one the edge rule (scripts/ci/cf-waf-stg-ci-skip.mjs, workflow
+          # "stg ci edge rule (ourWKRP)") lets through. scripts/ci/edge-header.mjs sends it to
+          # https://stg.ourwkrp.com only. Secret of the `staging` environment, this step only.
+          OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
 
       # OW-203: the contract against a DEPLOYED Worker, not a local one.
       # test:bruno runs the same collection against `wrangler dev`, which mocks
