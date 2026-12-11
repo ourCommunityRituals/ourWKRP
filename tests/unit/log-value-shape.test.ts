@@ -92,6 +92,8 @@ function walk(dir: string): string[] {
   });
 }
 
+const ERR_NAMES = new Set(['err', 'error', 'e', 'ex', 'exception']);
+
 /** Every `.message` or `.stack` read that sits inside the arguments of a log call or console.*. */
 function errorTextInLogCalls(files: Record<string, string>): string[] {
   const hits: string[] = [];
@@ -104,9 +106,13 @@ function errorTextInLogCalls(files: Record<string, string>): string[] {
       return ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === 'console';
     };
     const visit = (n: ts.Node, inLog: boolean): void => {
-      if (inLog && ts.isPropertyAccessExpression(n) && ['message', 'stack'].includes(n.name.text)) {
-        hits.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`);
-      }
+      const at = (): string => `${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+      const errName = (e: ts.Expression): boolean => ts.isIdentifier(e) && ERR_NAMES.has(e.text);
+      if (inLog && ts.isPropertyAccessExpression(n) && ['message', 'stack'].includes(n.name.text)) hits.push(at());
+      // String(err) and `${err}` turn the whole error into text.
+      if (inLog && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'String'
+        && n.arguments[0] && errName(n.arguments[0])) hits.push(at());
+      if (inLog && ts.isTemplateSpan(n) && errName(n.expression)) hits.push(at());
       const next = inLog || (ts.isCallExpression(n) && isLogCall(n));
       ts.forEachChild(n, (c) => visit(c, next));
     };
@@ -125,7 +131,9 @@ describe('no src file hands error text to a log call', () => {
   it('the scan sees a planted leak (a scan that cannot fail proves nothing)', () => {
     const planted = {
       'src/x.ts': "try {} catch (e) { log('X', { m: (e as Error).message }); console.error(e.stack); }",
+      'src/y.ts': "try {} catch (err) { log('X', { m: String(err) }); logError('Y', err, { n: `bad ${err}` }); }",
     };
-    expect(errorTextInLogCalls(planted)).toHaveLength(2);
+    expect(errorTextInLogCalls({ 'src/x.ts': planted['src/x.ts'] })).toHaveLength(2);
+    expect(errorTextInLogCalls({ 'src/y.ts': planted['src/y.ts'] })).toHaveLength(2);
   });
 });
