@@ -25,6 +25,10 @@ import { LOG_ALLOWLIST } from '../../src/lib/log-allowlist';
 
 afterEach(() => vi.restoreAllMocks());
 
+// Ids of ours are uuids; the log shape refuses anything else (OW-266).
+const PLAYLIST_ID = '3f2b8c1e-5d4a-4b7e-9c10-0a1b2c3d4e5f';
+const USER_ID = '7a9d1c20-1b3e-4f5a-8c6d-2e4f6a8b0c1d';
+
 function line(fn: () => void, channel: 'log' | 'error' = 'log'): Record<string, unknown> {
   const spy = vi.spyOn(console, channel).mockImplementation(() => {});
   fn();
@@ -35,17 +39,17 @@ function line(fn: () => void, channel: 'log' | 'error' = 'log'): Record<string, 
 
 describe('the allowlist filters what an event may carry', () => {
   it('a canary under an invented key never reaches the line, and the dropped key is named', () => {
-    const out = line(() => log('PLAYLIST_CREATED', { id: 'p-1', brand_id: 'wkrp', zz_invented: 'CANARY-9f3' }));
+    const out = line(() => log('PLAYLIST_CREATED', { id: PLAYLIST_ID, brand_id: 'wkrp', zz_invented: 'CANARY-9f3' }));
     expect(JSON.stringify(out)).not.toContain('CANARY-9f3');
-    expect(out.id).toBe('p-1');
+    expect(out.id).toBe(PLAYLIST_ID);
     expect(out.brand_id).toBe('wkrp');
     expect(out.dropped_keys).toEqual(['zz_invented']);
   });
 
   it('the same holds for logError context', () => {
-    const out = line(() => logError('SYNC_ERROR', new Error('x'), { userId: 'u-1', note: 'CANARY-77' }), 'error');
+    const out = line(() => logError('SYNC_ERROR', new Error('x'), { userId: USER_ID, note: 'CANARY-77' }), 'error');
     expect(JSON.stringify(out)).not.toContain('CANARY-77');
-    expect(out.userId).toBe('u-1');
+    expect(out.userId).toBe(USER_ID);
   });
 
   it('keeps the timestamp the caller sets', () => {

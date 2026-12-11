@@ -17,6 +17,8 @@ import ts from 'typescript';
 import { log } from '../../src/lib/logger';
 import { LOG_ALLOWLIST, SHAPES, shapeFor } from '../../src/lib/log-allowlist';
 import { routePattern } from '../../src/lib/route-pattern';
+import { KV_FAMILIES, CREDENTIAL_FAMILY_PREFIXES } from '../../src/lib/kv-families';
+import { CREDENTIAL_KEY_PREFIXES } from '../../src/lib/logger';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -192,5 +194,89 @@ describe('guards over src', () => {
     }
     expect(calls).toBeGreaterThan(10);
     expect(bad).toEqual([]);
+  });
+});
+
+describe('id keys carry ids, not words', () => {
+  function emit(type: string, data: Record<string, unknown>): Record<string, unknown> {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    log(type, data);
+    const out = JSON.parse(String(spy.mock.calls[0][0])) as Record<string, unknown>;
+    spy.mockRestore();
+    return out;
+  }
+
+  it('a display name or slug under an id key is replaced; a uuid passes', () => {
+    const uuid = '3f2b8c1e-5d4a-4b7e-9c10-0a1b2c3d4e5f';
+    for (const word of ['sam-rivera', 'Sam_Rivera', 'bocce-night']) {
+      const out = emit('PLAYLIST_CREATED', { id: word, creator: word, brand_id: 'wkrp' });
+      expect(JSON.stringify(out)).not.toContain(word);
+    }
+    const ok = emit('PLAYLIST_CREATED', { id: uuid, creator: uuid, brand_id: 'wkrp' });
+    expect([ok.id, ok.creator, ok.brand_id]).toEqual([uuid, uuid, 'wkrp']);
+  });
+
+  it('an OSE event id and a cf-ray keep their own shapes', () => {
+    expect(emit('EVENT_MUSIC_QUERY', { event_id: 'evt_2026-12-A' }).event_id).toBe('evt_2026-12-A');
+    expect(emit('AUDIT', { request_id: '8a1b2c3d4e5f6a7b-ORD', action: 'auth.callback', outcome: 'success' }).request_id).toBe('8a1b2c3d4e5f6a7b-ORD');
+  });
+});
+
+describe('KV key families', () => {
+  const files = Object.fromEntries(walk('src').map((f) => [f.replace(/\\/g, '/'), readFileSync(f, 'utf8')]));
+
+  it('every wkrp:<family>: literal in src is a listed family', () => {
+    const found = new Set<string>();
+    for (const [file, text] of Object.entries(files)) {
+      if (file.startsWith('src/templates/')) continue;
+      for (const m of text.matchAll(/wkrp:([a-z_]+):/g)) found.add(m[1]);
+    }
+    expect(found.size).toBeGreaterThan(5);
+    expect([...found].filter((f) => !(f in KV_FAMILIES))).toEqual([]);
+  });
+
+  it('every credential family is masked, and the mask list is exactly those', () => {
+    expect([...CREDENTIAL_KEY_PREFIXES].sort()).toEqual([...CREDENTIAL_FAMILY_PREFIXES].sort());
+    expect(CREDENTIAL_FAMILY_PREFIXES).toEqual(expect.arrayContaining(['wkrp:session:', 'wkrp:auth:']));
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    log('KV_HIT', { key: 'wkrp:session:BEARER-TOKEN-VALUE' });
+    log('KV_HIT', { key: 'wkrp:auth:STATE-VALUE' });
+    const text = spy.mock.calls.map((c) => String(c[0])).join('\n');
+    spy.mockRestore();
+    expect(text).not.toContain('BEARER-TOKEN-VALUE');
+    expect(text).not.toContain('STATE-VALUE');
+  });
+
+  it('a key outside the listed families is replaced', () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    log('KV_HIT', { key: 'wkrp:newthing:abc' });
+    const text = String(spy.mock.calls[0][0]);
+    spy.mockRestore();
+    expect(text).not.toContain('newthing');
+  });
+});
+
+describe('every src event has an allowlist entry', () => {
+  it('a log call with an unlisted event type would pass through unfiltered, so none exists', () => {
+    const types = new Set<string>();
+    for (const f of walk('src')) {
+      if (f.replace(/\\/g, '/').endsWith('src/lib/logger.ts')) continue;
+      const sf = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true);
+      const visit = (n: ts.Node): void => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['log', 'logError'].includes(n.expression.text)) {
+          const a = n.arguments[0];
+          const add = (e: ts.Expression): void => {
+            if (ts.isStringLiteralLike(e)) types.add(e.text);
+            else if (ts.isConditionalExpression(e)) { add(e.whenTrue); add(e.whenFalse); }
+            else types.add(`(not a literal) ${f}`);
+          };
+          if (a) add(a);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    expect(types.size).toBeGreaterThan(100);
+    expect([...types].filter((t) => !(t in LOG_ALLOWLIST))).toEqual([]);
   });
 });
