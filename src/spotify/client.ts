@@ -75,6 +75,8 @@ async function spotifyFetch<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const url = path.startsWith('http') ? path : `${BASE_URL}${path}`;
+  // Logged without host or query: a paging link carries query values.
+  const logPath = path.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     const response = await fetch(url, {
@@ -93,7 +95,7 @@ async function spotifyFetch<T>(
     // Rate limited — wait and retry
     if (response.status === 429) {
       const retryAfter = parseInt(response.headers.get('Retry-After') ?? '1', 10);
-      log('SPOTIFY_RATE_LIMITED', { path, retry_after: retryAfter, attempt });
+      log('SPOTIFY_RATE_LIMITED', { path: logPath, retry_after: retryAfter, attempt });
       await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
       continue;
     }
@@ -103,11 +105,11 @@ async function spotifyFetch<T>(
     // 403 is Spotify saying "not for this app" — retrying cannot change it.
     // Surfaced as a distinct code so callers can degrade instead of failing.
     if (response.status === 403) {
-      log('SPOTIFY_NOT_ENTITLED', { path, status: 403 });
+      log('SPOTIFY_NOT_ENTITLED', { path: logPath, status: 403 });
       throw new SpotifyApiError(403, path, errorBody);
     }
 
-    logError('SPOTIFY_API_ERROR', new Error(`${response.status}`), { path });
+    logError('SPOTIFY_API_ERROR', new Error(`${response.status}`), { path: logPath });
     throw new SpotifyApiError(response.status, path, errorBody);
   }
 

@@ -31,7 +31,7 @@ describe('unhandled error log line', () => {
     );
     expect(text).not.toContain('PLANTED-CODE-123');
     expect(text).not.toContain('PLANTED-STATE-456');
-    expect(payload.url).toBe('https://wkrp.example.test/auth/callback');
+    expect(payload.route).toBe('/auth/callback');
     expect(payload.type).toBe('UNHANDLED_ERROR');
   });
 
@@ -39,7 +39,8 @@ describe('unhandled error log line', () => {
     const { text, payload } = await unhandledLine('https://wkrp.example.test/import/c1?token=PLANTED-T#PLANTED-F');
     expect(text).not.toContain('PLANTED-T');
     expect(text).not.toContain('PLANTED-F');
-    expect(payload.url).toBe('https://wkrp.example.test/import/c1');
+    expect(payload.route).toBe('/import/:contributorId');
+    expect(payload.url).toBeUndefined();
   });
 
   it('keeps the method and the error class, not the message', async () => {

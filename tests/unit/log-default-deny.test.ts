@@ -1,0 +1,196 @@
+/**
+ * Unit: default-deny on log values (OW-266 and the follow-ups to OW-265).
+ *
+ * Every key an event may carry must name a shape. A value that does not fit is
+ * replaced in the line. The request path is logged as a route pattern, never raw.
+ * No console call sits outside the logger. Error text is read in three reviewed
+ * places only.
+ *
+ * @born-red OW-266 | method: red on main plus PR 184 before the shape table covered
+ *   every key and before the route pattern, the console guard and the reads guard
+ *   existed; the facet `domain` leak showed in the sweep test | date: 2026-12-11
+ */
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { log } from '../../src/lib/logger';
+import { LOG_ALLOWLIST, SHAPES, shapeFor } from '../../src/lib/log-allowlist';
+import { routePattern } from '../../src/lib/route-pattern';
+
+afterEach(() => vi.restoreAllMocks());
+
+const CANARY = 'CANARY free text 4410';
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : [];
+  });
+}
+
+describe('every allowed key names a shape', () => {
+  const pairs = Object.entries(LOG_ALLOWLIST).flatMap(([t, ks]) => ks.map((k) => [t, k] as const));
+
+  it('the sweep covers the list (a sweep over nothing proves nothing)', () => {
+    expect(pairs.length).toBeGreaterThan(200);
+  });
+
+  it('no allowed key is without a shape', () => {
+    const bare = pairs.filter(([t, k]) => k !== 'timestamp' && !shapeFor(t, k)).map(([t, k]) => `${t}.${k}`);
+    expect(bare).toEqual([]);
+  });
+
+  it('a canary sentence under any allowed key never reaches the line', () => {
+    const leaks: string[] = [];
+    for (const [t, k] of pairs) {
+      const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      log(t, { [k]: CANARY });
+      const text = String(spy.mock.calls[0]?.[0] ?? '');
+      spy.mockRestore();
+      if (text.includes(CANARY)) leaks.push(`${t}.${k}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+
+  it('the person-typed facet label is not an allowed key', () => {
+    expect(LOG_ALLOWLIST.FACET_DECLARED).not.toContain('domain');
+    expect(LOG_ALLOWLIST.FACET_REDEPTHED).not.toContain('domain');
+  });
+});
+
+describe('route pattern', () => {
+  it('replaces ids and vanity slugs, keeps the route words', () => {
+    expect(routePattern('/c/some-person-slug')).toBe('/c/:slug');
+    expect(routePattern('/contributor/abc-123')).toBe('/contributor/:id');
+    expect(routePattern('/api/playlists/9f1e/tracks')).toBe('/api/playlists/:id/tracks');
+    expect(routePattern('/spotify/sync/u-1')).toBe('/spotify/sync/:userId');
+    expect(routePattern('/auth/callback')).toBe('/auth/callback');
+    expect(routePattern('/')).toBe('/');
+  });
+
+  it('a path no route owns is never echoed', () => {
+    expect(routePattern(`/${CANARY}`)).toBe('/[unmatched]');
+    expect(routePattern('/api/nothing/here')).toBe('/[unmatched]');
+  });
+
+  it('the table matches the router header (a new route there must be here)', () => {
+    const header = readFileSync('src/router.ts', 'utf8').split('*/')[0];
+    const paths = [...header.matchAll(/^ \*\s+(?:GET|POST|PUT|DELETE)(?:\s*\/\s*(?:GET|POST|PUT|DELETE))?\s+(\/\S*)/gm)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(40);
+    const bad = paths.filter((p) => routePattern(p.replace(/:[A-Za-z]+/g, 'x1')) !== p.replace(/:[A-Za-z]+/g, (m) => m));
+    expect(bad.map((p) => `${p} -> ${routePattern(p.replace(/:[A-Za-z]+/g, 'x1'))}`)).toEqual([]);
+  });
+
+  it('the logged path on each request event is a pattern', () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    log('PAGE_SERVE', { path: '/c/some-person-slug', brand_id: 'wkrp' });
+    log('RATE_LIMITED', { bucket: 'api', path: '/c/some-person-slug' });
+    log('CSRF_ORIGIN_BLOCKED', { method: 'POST', path: '/c/some-person-slug', origin: null });
+    const text = spy.mock.calls.map((c) => String(c[0])).join('\n');
+    spy.mockRestore();
+    expect(text).not.toContain('some-person-slug');
+  });
+});
+
+describe('guards over src', () => {
+  const files = Object.fromEntries(walk('src').map((f) => [f.replace(/\\/g, '/'), readFileSync(f, 'utf8')]));
+
+  it('no console call outside the logger', () => {
+    const hits: string[] = [];
+    for (const [file, text] of Object.entries(files)) {
+      if (file === 'src/lib/logger.ts' || file.startsWith('src/templates/')) continue;
+      if (/\bconsole\.(log|error|warn|info|debug)\b/.test(text)) hits.push(file);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('error text is read in three reviewed places only', () => {
+    const found: string[] = [];
+    for (const [file, text] of Object.entries(files)) {
+      if (file === 'src/lib/logger.ts') continue;
+      const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      const visit = (n: ts.Node): void => {
+        if (ts.isPropertyAccessExpression(n) && ['message', 'stack'].includes(n.name.text)) {
+          found.push(`${file}: ${n.getText(sf)}`);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    expect(found.sort()).toEqual([
+      'src/handlers/profile.ts: err.message',
+      'src/lib/validate.ts: issue.message',
+      'src/lib/validate.ts: firstIssue.message',
+    ].sort());
+  });
+
+  it('no log call serialises an error or passes one under another key', () => {
+    const ERR = new Set(['err', 'error', 'e', 'ex', 'exception']);
+    const hits: string[] = [];
+    for (const [file, text] of Object.entries(files)) {
+      if (file === 'src/lib/logger.ts') continue;
+      const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      const visit = (n: ts.Node): void => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['log', 'logError'].includes(n.expression.text)) {
+          const isLog = n.expression.text === 'log';
+          const obj = isLog ? n.arguments[1] : n.arguments[2];
+          const inspect = (m: ts.Node): void => {
+            const at = `${file}:${sf.getLineAndCharacterOfPosition(m.getStart()).line + 1}`;
+            if (ts.isCallExpression(m) && m.expression.getText(sf) === 'JSON.stringify'
+              && m.arguments[0] && ts.isIdentifier(m.arguments[0]) && ERR.has(m.arguments[0].text)) hits.push(at);
+            if (ts.isPropertyAssignment(m) && ts.isIdentifier(m.initializer) && ERR.has(m.initializer.text)) hits.push(at);
+            if (ts.isShorthandPropertyAssignment(m) && ERR.has(m.name.text)) hits.push(at);
+            ts.forEachChild(m, inspect);
+          };
+          if (obj) inspect(obj);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('the guard can fail (planted error under another key and JSON.stringify)', () => {
+    const planted = "try {} catch (err) { log('X', { why: err }); log('Y', { m: JSON.stringify(err) }); }";
+    const sf = ts.createSourceFile('p.ts', planted, ts.ScriptTarget.Latest, true);
+    let n = 0;
+    const visit = (m: ts.Node): void => {
+      if (ts.isPropertyAssignment(m) && ts.isIdentifier(m.initializer) && m.initializer.text === 'err') n++;
+      if (ts.isCallExpression(m) && m.expression.getText(sf) === 'JSON.stringify') n++;
+      ts.forEachChild(m, visit);
+    };
+    visit(sf);
+    expect(n).toBe(2);
+  });
+  it('every audit row names its action, resource type and outcome with literals of the right shape', () => {
+    const bad: string[] = [];
+    let calls = 0;
+    for (const [file, text] of Object.entries(files)) {
+      const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      const visit = (n: ts.Node): void => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'recordAudit') {
+          const obj = n.arguments[2];
+          if (obj && ts.isObjectLiteralExpression(obj)) {
+            calls++;
+            for (const p of obj.properties) {
+              if (!ts.isPropertyAssignment(p) || !['action', 'resourceType', 'outcome'].includes(p.name.getText(sf))) continue;
+              const lits = (e: ts.Expression): string[] | undefined => ts.isStringLiteralLike(e) ? [e.text]
+                : ts.isConditionalExpression(e) ? [...(lits(e.whenTrue) ?? [NaN as never]), ...(lits(e.whenFalse) ?? [NaN as never])] : undefined;
+              const vs = lits(p.initializer);
+              const key = p.name.getText(sf);
+              const one = (v: unknown): boolean => typeof v === 'string' && (key === 'action' ? SHAPES.verb(v) : key === 'outcome' ? ['success', 'failure', 'denied'].includes(v) : SHAPES.word(v));
+              const ok = vs !== undefined && vs.every(one);
+              if (!ok) bad.push(`${file}:${sf.getLineAndCharacterOfPosition(p.getStart()).line + 1} ${key}`);
+            }
+          }
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    expect(calls).toBeGreaterThan(10);
+    expect(bad).toEqual([]);
+  });
+});

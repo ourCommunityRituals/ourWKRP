@@ -27,6 +27,7 @@ import { log } from '../lib/logger';
 import { qrSvg } from '../lib/qr';
 import { withheldText } from '../lib/count-floor';
 import { musicOff, applyMusicSwitch } from '../lib/music-switch';
+import { routePattern } from '../lib/route-pattern';
 
 // HTML templates imported as text via wrangler.toml [[rules]]
 import connectHtml from '../templates/connect.html';
@@ -75,7 +76,7 @@ export async function handlePages(request: Request, env: Env): Promise<Response>
   const path = url.pathname;
   const brandId = extractBrandId(request);
 
-  log('PAGE_SERVE', { path, brand_id: brandId });
+  log('PAGE_SERVE', { path: routePattern(path), brand_id: brandId });
 
   let html: string;
   // Set only for the two profile surfaces, and only when the contributor

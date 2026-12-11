@@ -9,7 +9,7 @@
  * search terms and display names must not be retained by default.
  */
 
-import { LOG_ALLOWLIST, LOG_VALUE_SHAPES } from './log-allowlist';
+import { LOG_ALLOWLIST, SHAPES, shapeFor } from './log-allowlist';
 
 /**
  * Keys whose values are redacted anywhere they appear in a log payload.
@@ -67,12 +67,14 @@ function applyAllowlist(type: string, data: Record<string, unknown>): Record<str
   const kept: Record<string, unknown> = {};
   const dropped: string[] = [];
   for (const [k, v] of Object.entries(data)) {
-    if (k === 'timestamp') kept[k] = v;
+    // The caller may set the time, but only as a time: anything else is dropped.
+    if (k === 'timestamp') { if (SHAPES.iso(v)) kept[k] = v; }
     // `error` on a log line is an error class (RangeError), never message text.
     else if (k === 'error' && allowed.includes(k)) kept[k] = typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(v) ? v : '[not a class]';
     else if (allowed.includes(k)) {
-      const fits = LOG_VALUE_SHAPES[type]?.[k];
-      kept[k] = fits && !fits(v) ? '[not the expected shape]' : v;
+      // Default deny: an allowed key with no shape, or a value that does not fit, is replaced.
+      const fits = shapeFor(type, k);
+      kept[k] = fits && fits(v) ? v : '[not the expected shape]';
     }
     else dropped.push(k);
   }
@@ -86,7 +88,7 @@ export function log(type: string, data: Record<string, unknown>): void {
     type,
     service: 'ourwkrp',
     ...safe,
-    timestamp: data.timestamp ?? new Date().toISOString(),
+    timestamp: SHAPES.iso(data.timestamp) ? data.timestamp : new Date().toISOString(),
   }));
 }
 
