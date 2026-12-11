@@ -235,6 +235,18 @@ describe('KV key families', () => {
     expect([...found].filter((f) => !(f in KV_FAMILIES))).toEqual([]);
   });
 
+  it('no key is built with a dynamic family name (a literal scan would miss it)', () => {
+    const DYNAMIC = /wkrp:\$\{|['"`]wkrp:['"`]\s*\+|\+\s*['"`]:['"`]/;
+    const hits = Object.entries(files)
+      .filter(([f]) => f !== 'src/lib/kv-families.ts' && !f.startsWith('src/templates/'))
+      .filter(([, text]) => DYNAMIC.test(text))
+      .map(([f]) => f);
+    expect(hits).toEqual([]);
+    // the pattern can fail: a planted dynamic family is caught
+    expect(DYNAMIC.test('const k = `wkrp:${family}:${id}`;')).toBe(true);
+    expect(DYNAMIC.test("const k = 'wkrp:' + family + ':' + id;")).toBe(true);
+  });
+
   it('every credential family is masked, and the mask list is exactly those', () => {
     expect([...CREDENTIAL_KEY_PREFIXES].sort()).toEqual([...CREDENTIAL_FAMILY_PREFIXES].sort());
     expect(CREDENTIAL_FAMILY_PREFIXES).toEqual(expect.arrayContaining(['wkrp:session:', 'wkrp:auth:']));
