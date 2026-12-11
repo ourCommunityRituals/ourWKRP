@@ -70,6 +70,8 @@ Every story carries a role assignment. The role defines who is responsible, what
 | **Tech Lead** | TL | Architecture decisions, CCR gate reviews, cross-repo coordination | Agent researches and drafts; TL approves |
 | **Legal** | LEGAL | BIPA, compliance, data ownership, contracts | Human-only — agent flags but never executes |
 | **Ops / Community** | OPS | Physical setup, venue coordination, volunteer management, corridor activation | Human-only — agent creates checklists |
+| **Liaison** | LIAISON | Owns first contact with any outside person or organization, their consent, and the ongoing human relationship. Nothing is sent to them, and no record is kept of them, until the Liaison has their yes | Human-only — agent drafts the message, consent record and delete checklist; the Liaison sends and decides |
+| **Marketing** | MKT | Outward words and pictures: public posts, decks, pages, and press. Checks every claim about privacy against what the code does before it goes out | Human-only — agent drafts; a human editor publishes. Agents never post to social |
 
 ### Story assignment format
 
@@ -77,7 +79,7 @@ Every story in Linear carries:
 
 | Field | Required | Example |
 |---|---|---|
-| **Assignee role** | Yes | `BE`, `FE`, `SRE`, `QA`, `TL`, `PO`, `LEGAL`, `OPS` |
+| **Assignee role** | Yes | `BE`, `FE`, `SRE`, `QA`, `TL`, `PO`, `LEGAL`, `OPS`, `LIAISON`, `MKT` |
 | **Classification** | Yes | `agent-workable`, `agent-assistable`, `human-only` |
 | **Agent capability** | If agent-workable | Which agent type executes (code, test, doc, migration, CI) |
 | **Human gate** | If agent-assistable | What the human approves before Done |
@@ -132,7 +134,7 @@ Every story gets classified before an agent touches it:
 |---|---|---|---|
 | **Agent-workable** | Agent executes autonomously | BE, FE, QA, SRE (CI/config only) | Schema fix, test update, doc generation, migration, CI fix, dependency update |
 | **Agent-assistable** | Agent prepares, human finishes | TL, PO, SRE (dashboard ops) | AC audit (agent drafts, PO signs off), architecture decision (agent researches, TL decides) |
-| **Human-only** | Human executes | LEGAL, OPS, PO (scope decisions) | Legal consultation, vendor negotiation, physical setup, stakeholder meeting |
+| **Human-only** | Human executes | LEGAL, OPS, LIAISON, MKT, PO (scope decisions) | Legal consultation, vendor negotiation, physical setup, stakeholder meeting |
 
 The agent operating loop skips human-only stories and flags them for the board. Agent-assistable stories get worked to the human gate, then pause.
 
