@@ -13,7 +13,7 @@
 
 import type { Env, SourceType } from '../types';
 import { importCsv } from '../import/csv-engine';
-import { getSession } from '../lib/kv-storage';
+import { readSession } from '../lib/session';
 import { getSessionToken } from '../lib/session-cookie';
 import { recordAudit } from '../lib/audit';
 import { log, logError } from '../lib/logger';
@@ -39,7 +39,7 @@ export async function handleImport(
     });
   }
 
-  const session = await getSession(env.WKRP_KV, sessionToken);
+  const session = await readSession(env, sessionToken);
   if (!session || session.userId !== contributorId) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 403,

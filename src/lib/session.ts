@@ -34,6 +34,16 @@ export function sessionsValidAfter(env: Partial<Pick<Env, 'WORKER_ENV'>>): numbe
   return iso === undefined ? undefined : Date.parse(iso);
 }
 
+/**
+ * The one way a handler reads a session (OW-263 follow-up): the idle and absolute timeouts and
+ * the environment's cutoff all apply. Null for anything refused, so the caller answers its own
+ * 401. tests/unit/session-one-check.test.ts fails if a handler reads the store directly.
+ */
+export async function readSession(env: Pick<Env, 'WKRP_KV' | 'WORKER_ENV'>, token: string): Promise<SessionData | null> {
+  const check = await validateSession(env.WKRP_KV, token, Date.now(), sessionsValidAfter(env));
+  return check.ok ? check.session : null;
+}
+
 export type SessionCheck =
   | { ok: true; session: SessionData }
   | { ok: false; reason: 'absent' | 'expired' | 'unavailable' };

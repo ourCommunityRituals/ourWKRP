@@ -30,7 +30,7 @@ describe('CCR #1 — Sync requires session auth', () => {
   });
 
   it('validates session against KV', () => {
-    expect(syncSource).toContain('getSession(env.WKRP_KV, sessionToken)');
+    expect(syncSource).toContain('readSession(env, sessionToken)');
   });
 
   it('verifies caller userId matches session userId', () => {

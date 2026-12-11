@@ -18,7 +18,7 @@ vi.mock('../../src/auth/token-refresh', () => ({
 }));
 
 vi.mock('../../src/lib/kv-storage', () => ({
-  getSession: vi.fn(async () => ({ userId: 'contributor-1234567890' })),
+  getSession: vi.fn(async () => ({ userId: 'contributor-1234567890', createdAt: Date.now(), lastSeenAt: Date.now() })),
   getLastSync: vi.fn(async () => null),
 }));
 

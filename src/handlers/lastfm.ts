@@ -13,7 +13,8 @@
 import type { Env } from '../types';
 import { getAuthUrl, getSession as getLastfmApiSession } from '../lastfm/client';
 import { syncLastfmUser } from '../lastfm/sync-engine';
-import { getSession, storeLastfmSession, getLastfmSession, getLastSync } from '../lib/kv-storage';
+import { storeLastfmSession, getLastfmSession, getLastSync } from '../lib/kv-storage';
+import { readSession } from '../lib/session';
 import { getSessionToken } from '../lib/session-cookie';
 import { log, logError } from '../lib/logger';
 
@@ -29,7 +30,7 @@ export async function handleLastfmAuthStart(request: Request, env: Env): Promise
     return Response.json({ ok: false, error: 'Login required — connect as a contributor first' }, { status: 401 });
   }
 
-  const session = await getSession(env.WKRP_KV, token);
+  const session = await readSession(env, token);
   if (!session) {
     return Response.json({ ok: false, error: 'Session expired' }, { status: 401 });
   }
@@ -62,7 +63,7 @@ export async function handleLastfmAuthCallback(request: Request, env: Env): Prom
     return Response.redirect(`${env.APP_URL}/?error=session_expired`, 302);
   }
 
-  const session = await getSession(env.WKRP_KV, sessionToken);
+  const session = await readSession(env, sessionToken);
   if (!session) {
     return Response.redirect(`${env.APP_URL}/?error=session_expired`, 302);
   }
@@ -118,7 +119,7 @@ export async function handleLastfmSync(request: Request, env: Env): Promise<Resp
     return Response.json({ ok: false, error: 'Authentication required' }, { status: 401 });
   }
 
-  const session = await getSession(env.WKRP_KV, sessionToken);
+  const session = await readSession(env, sessionToken);
   if (!session) {
     return Response.json({ ok: false, error: 'Session expired' }, { status: 401 });
   }

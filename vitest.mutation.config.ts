@@ -51,6 +51,7 @@ export const MUTATION_EXCLUDED_SPECS = [
   'tests/integration/signup-stock-conditions.test.ts',
   'tests/integration/register-log-privacy.test.ts',
   'tests/integration/log-sweep.test.ts',
+  'tests/integration/session-cutoff-routes.test.ts',
   'tests/integration/session-stock-conditions.test.ts',
   'tests/integration/log-hygiene.test.ts',
   'tests/integration/playback-vote-link.test.ts',

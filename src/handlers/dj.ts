@@ -30,7 +30,7 @@
  */
 
 import type { Env } from '../types';
-import { getSession } from '../lib/kv-storage';
+import { readSession } from '../lib/session';
 import { getSessionToken } from '../lib/session-cookie';
 import { requireSession } from '../lib/require-session';
 import { pushTrackToLibrary, addToDiscoveryPlaylist } from '../lib/music-push';
@@ -267,7 +267,7 @@ export async function handleCreateAttribution(request: Request, env: Env): Promi
   // Try to get session (optional — anonymous attribution is OK)
   const token = getSessionToken(request);
   if (token) {
-    const session = await getSession(env.WKRP_KV, token);
+    const session = await readSession(env, token);
     if (session) listenerId = session.userId;
   }
 
