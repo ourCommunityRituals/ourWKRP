@@ -52,7 +52,7 @@ export async function handleDeclareFacet(request: Request, env: Env): Promise<Re
   ).bind(auth.userId, parsed.domain).first<FlagFacet>();
 
   log(existing ? 'FACET_REDEPTHED' : 'FACET_DECLARED', {
-    id: row!.id, contributor: auth.userId, domain: parsed.domain, depth: parsed.depth,
+    id: row!.id, contributor: auth.userId, depth: parsed.depth,
   });
 
   return Response.json({ ok: true, facet: row }, { status: existing ? 200 : 201 });

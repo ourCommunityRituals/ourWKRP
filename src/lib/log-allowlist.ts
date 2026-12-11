@@ -46,8 +46,8 @@ export const LOG_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   DJ_SET_STARTED: ['dj_id', 'set_id'],
   DJ_SET_TRACK_ADDED: ['playback_event_id', 'set_id', 'track_id'],
   EVENT_MUSIC_QUERY: ['event_id'],
-  FACET_DECLARED: ['contributor', 'depth', 'domain', 'id'],
-  FACET_REDEPTHED: ['contributor', 'depth', 'domain', 'id'],
+  FACET_DECLARED: ['contributor', 'depth', 'id'],
+  FACET_REDEPTHED: ['contributor', 'depth', 'id'],
   FACET_REMOVED: ['contributor', 'id'],
   IMPORT_COMPLETE: ['contributorId', 'format', 'tracks_new', 'tracks_matched', 'contributions_created', 'contributions_skipped', 'duration_ms'],
   IMPORT_ERROR: ['contributorId', 'format'],
@@ -144,40 +144,95 @@ export const LOG_ALLOWLIST: Readonly<Record<string, readonly string[]>> = {
   TOKEN_REFRESH_FAILED: ['userId'],
   TOKEN_REFRESH_START: ['userId'],
   TOKEN_REFRESH_SUCCESS: ['expires_in', 'userId'],
+  UNHANDLED_ERROR: ['method', 'route'],
   TOKEN_VALID: ['expires_in_ms', 'userId'],
 };
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const WORD = /^[a-z][a-z0-9_]{0,39}$/;
-const ORIGIN = /^https?:\/\/[A-Za-z0-9.-]{1,100}(:\d{1,5})?$/;
-const isCount = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+import { isRoutePattern } from './route-pattern';
+
+type Shape = (v: unknown) => boolean;
+
+const str = (re: RegExp): Shape => (v) => typeof v === 'string' && re.test(v);
+const oneOf = (...ws: string[]): Shape => (v) => typeof v === 'string' && ws.includes(v);
+const any = (...shapes: Shape[]): Shape => (v) => shapes.some((f) => f(v));
+
+/** The shapes a log value may have. Anything else is replaced in the line. */
+export const SHAPES = {
+  id: str(/^[A-Za-z0-9_-]{1,64}$/),                       // an opaque id of ours
+  token: str(/^[A-Za-z0-9_=.-]{1,100}$/),                 // an opaque id from outside (ISRC, snapshot)
+  word: str(/^[a-z][a-z0-9_]{0,39}$/),                    // a lower-case identifier
+  verb: str(/^[a-z][a-z_]{0,29}(\.[a-z][a-z_]{0,29}){0,3}$/), // a dotted audit verb
+  count: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0,
+  ms: (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0,
+  flag: (v: unknown) => typeof v === 'boolean',
+  http: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 599,
+  iso: str(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/),
+  cron: str(/^[0-9*\/,\- ]{1,40}$/),
+  kvkey: str(/^wkrp:[a-z_]{1,20}:[A-Za-z0-9_:\[\]-]{1,120}$/),
+  apipath: str(/^\/[A-Za-z0-9_\/.-]{0,160}$/),            // a Spotify API path, no query
+  route: isRoutePattern,
+  origin: (v: unknown) => v === null || str(/^https?:\/\/[A-Za-z0-9.-]{1,100}(:\d{1,5})?$/)(v),
+  method: str(/^[A-Z]{3,10}$/),
+} as const satisfies Record<string, Shape>;
+
+const wordOrCount = any(SHAPES.word, SHAPES.count);
 
 /**
- * The shape an allowed key's value must have (OW-265). A value that does not fit is
- * replaced in the line, never logged. Only keys that could hold text a caller or a
- * request controls are listed; opaque ids and counts elsewhere stay as they are.
+ * The shape for each key name, wherever it is allowed (OW-266). Every key in
+ * LOG_ALLOWLIST must resolve to one, here or in the per-event overrides below;
+ * tests/unit/log-default-deny.test.ts fails otherwise, so a new key cannot be
+ * added without saying what its value may look like.
  */
-export const LOG_VALUE_SHAPES: Readonly<Record<string, Readonly<Record<string, (v: unknown) => boolean>>>> = {
-  CATALOG_QUERY: {
-    brand_id: (v) => typeof v === 'string' && ID.test(v),
-    conditions: isCount,
-    limit: isCount,
-    has_search: (v) => typeof v === 'boolean',
-  },
-  CATALOG_EXPORT: {
-    brand_id: (v) => typeof v === 'string' && ID.test(v),
-    user: (v) => typeof v === 'string' && ID.test(v),
-    format: (v) => typeof v === 'string' && WORD.test(v),
-  },
-  AUTH_START_INVALID: { reason: (v) => typeof v === 'string' && WORD.test(v) },
-  LINKED_ACCOUNT_CONFLICT: {
-    reason: (v) => typeof v === 'string' && WORD.test(v),
-    platform: (v) => typeof v === 'string' && WORD.test(v),
-    contributorId: (v) => typeof v === 'string' && ID.test(v),
-  },
-  // The origin header is attacker-controlled: only scheme, host and port may pass.
-  CSRF_ORIGIN_BLOCKED: {
-    method: (v) => typeof v === 'string' && /^[A-Z]{3,10}$/.test(v),
-    origin: (v) => v === null || (typeof v === 'string' && ORIGIN.test(v)),
-  },
+const KEY_SHAPES: Readonly<Record<string, Shape>> = {
+  // ids of ours
+  contributorId: SHAPES.id, contributor_id: SHAPES.id, contributor: SHAPES.id, creator: SHAPES.id,
+  dj_id: SHAPES.id, id: SHAPES.id, listener_id: SHAPES.id, listener: SHAPES.id, listenerId: SHAPES.id,
+  track_id: SHAPES.id, trackId: SHAPES.id, actor_id: SHAPES.id, request_id: SHAPES.id,
+  resource_id: SHAPES.id, playlist_id: SHAPES.id, playlist: SHAPES.id, set_id: SHAPES.id,
+  playback_event_id: SHAPES.id, event_id: SHAPES.id, userId: SHAPES.id, sessionUser: SHAPES.id,
+  brand_id: SHAPES.id, user: SHAPES.id,
+  // opaque ids from outside
+  trackIsrc: SHAPES.token, appleMusicId: SHAPES.token, snapshot: SHAPES.token,
+  // fixed lists and words
+  role: oneOf('dj', 'curator', 'listener', 'admin'), gen: oneOf('founder', 'gen2', 'gen3'),
+  skin: SHAPES.word, profileType: any(SHAPES.word, (v) => v === null), platform: SHAPES.word,
+  format: SHAPES.word, sourceType: SHAPES.word, bucket: SHAPES.word, step: SHAPES.word,
+  reason: SHAPES.word, resource_type: SHAPES.word, audio_features_status: SHAPES.word,
+  outcome: oneOf('success', 'failure', 'denied'), action: SHAPES.verb, method: SHAPES.method,
+  from: any(SHAPES.word, SHAPES.ms), status: any(SHAPES.http, SHAPES.word),
+  // flags
+  on: SHAPES.flag, has_code: SHAPES.flag, has_state: SHAPES.flag, encrypted: SHAPES.flag,
+  has_refresh: SHAPES.flag, capped: SHAPES.flag, votable: any(SHAPES.flag, (v) => v === null),
+  has_search: SHAPES.flag, fetched: any(SHAPES.flag, SHAPES.count),
+  // counts
+  purged: SHAPES.count, tracks_new: SHAPES.count, tracks_matched: SHAPES.count,
+  contributions_created: SHAPES.count, contributions_skipped: SHAPES.count, trackCount: SHAPES.count,
+  csvLength: SHAPES.count, count: SHAPES.count, batch_size: SHAPES.count, batch_start: SHAPES.count,
+  scrobbles: SHAPES.count, unique_tracks: SHAPES.count, attempt: SHAPES.count, total_fetched: SHAPES.count,
+  total_pages: SHAPES.count, page: SHAPES.count, total: SHAPES.count, tracks_on_page: SHAPES.count,
+  artists_tagged: SHAPES.count, tracks_processed: SHAPES.count, tracks_synced: SHAPES.count,
+  tries: SHAPES.count, features_found: SHAPES.count, batches_attempted: SHAPES.count,
+  batches_failed: SHAPES.count, tracks_requested: SHAPES.count, batches_skipped: SHAPES.count,
+  audio_features_synced: SHAPES.count, playlists_skipped: SHAPES.count, playlists_synced: SHAPES.count,
+  tracks: SHAPES.count, depth: wordOrCount, revoked: SHAPES.count, pages_fetched: SHAPES.count,
+  conditions: SHAPES.count, limit: SHAPES.count,
+  // durations and times
+  duration_ms: SHAPES.ms, delay_ms: SHAPES.ms, expires_in: SHAPES.ms, expires_in_ms: SHAPES.ms,
+  ttl: SHAPES.ms, retry_after: SHAPES.ms, value: any(SHAPES.ms, SHAPES.iso),
+  cutoff: SHAPES.iso, expires_at: SHAPES.iso, timestamp: SHAPES.iso, cron: SHAPES.cron,
+  // places
+  error: str(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),
+  key: SHAPES.kvkey, path: SHAPES.route, route: SHAPES.route, origin: SHAPES.origin,
 };
+
+/** Per-event overrides where the same key name means something else. */
+const EVENT_SHAPES: Readonly<Record<string, Readonly<Record<string, Shape>>>> = {
+  SPOTIFY_API_ERROR: { path: SHAPES.apipath },
+  SPOTIFY_NOT_ENTITLED: { path: SHAPES.apipath },
+  SPOTIFY_RATE_LIMITED: { path: SHAPES.apipath },
+};
+
+/** The shape a key must have in an event, or undefined when none is named. */
+export function shapeFor(type: string, key: string): Shape | undefined {
+  return EVENT_SHAPES[type]?.[key] ?? KEY_SHAPES[key];
+}

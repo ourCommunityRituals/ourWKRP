@@ -94,6 +94,7 @@
  */
 
 import type { Env } from './types';
+import { routePattern } from './lib/route-pattern';
 import { serveCss } from '@ocr/ui/css';
 
 let uiCssEtagMemo: { css: string; etag: string } | undefined;
@@ -153,7 +154,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
   const path = url.pathname;
   const method = request.method;
 
-  log('ROUTE', { method, path, timestamp: new Date().toISOString() });
+  log('ROUTE', { method, path: routePattern(path), timestamp: new Date().toISOString() });
 
   // CORS preflight
   if (method === 'OPTIONS') {
@@ -168,7 +169,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
 
   // CSRF defense-in-depth: reject cross-origin mutations (atop SameSite=Lax).
   if (!isAllowedMutation(request, env, method)) {
-    log('CSRF_ORIGIN_BLOCKED', { method, path, origin: request.headers.get('Origin') });
+    log('CSRF_ORIGIN_BLOCKED', { method, path: routePattern(path), origin: request.headers.get('Origin') });
     const blocked = Response.json(
       { ok: false, status: 403, error: 'Cross-origin request blocked' },
       { status: 403 },

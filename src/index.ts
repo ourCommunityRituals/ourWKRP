@@ -9,6 +9,7 @@
 import { route } from './router';
 import { purgeExpiredAudit } from './lib/audit';
 import { log, logError } from './lib/logger';
+import { routePattern } from './lib/route-pattern';
 import type { Env } from './types';
 
 export type { Env };
@@ -22,17 +23,9 @@ export default {
     try {
       return await route(request, env);
     } catch (err) {
-      const error = err instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(err.name) ? err.name : 'Error';
-      // Origin and path only: a query string can carry credentials (the OAuth callback's
-      // code and state), and this line goes to retained Workers Logs.
-      const { origin, pathname } = new URL(request.url);
-      console.error(JSON.stringify({
-        type: 'UNHANDLED_ERROR',
-        error,
-        url: `${origin}${pathname}`,
-        method: request.method,
-        timestamp: new Date().toISOString(),
-      }));
+      // Class and route pattern only, through the logger: a raw path can hold a person's slug
+      // and a query string can carry credentials (the OAuth callback's code and state).
+      logError('UNHANDLED_ERROR', err, { method: request.method, route: routePattern(new URL(request.url).pathname) });
 
       return Response.json(
         { ok: false, status: 500, error: 'Internal server error' },

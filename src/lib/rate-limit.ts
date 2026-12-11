@@ -20,6 +20,7 @@
 import type { Env } from '../types';
 import type { ConsumeResult } from './rate-limiter-do';
 import { log } from './logger';
+import { routePattern } from './route-pattern';
 
 /** Buckets that get the atomic DO counter when the binding is available. */
 const DURABLE_BUCKETS: ReadonlySet<RateBucket> = new Set<RateBucket>(['import', 'auth']);
@@ -173,7 +174,7 @@ export async function enforceRateLimit(
 
   if (result.allowed) return null;
 
-  log('RATE_LIMITED', { bucket, path });
+  log('RATE_LIMITED', { bucket, path: routePattern(path) });
   return new Response(
     JSON.stringify({ ok: false, error: 'Too many requests', retry_after: result.retryAfterSec }),
     {
