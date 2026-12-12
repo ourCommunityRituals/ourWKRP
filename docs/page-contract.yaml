@@ -41,7 +41,7 @@ products:
         known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
       - id: profile
         rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
-        known_gaps: [{ rule: one_h1, story: OW-268 }, { rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+        known_gaps: []
       - id: qr-poster
         rules: [one_h1, main_landmark, lang, no_raw_hex, no_outside_host, skip_link, touch_44]
         known_gaps: [{ rule: one_h1, story: OW-268 }, { rule: main_landmark, story: OW-268 }]
