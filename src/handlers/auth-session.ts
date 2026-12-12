@@ -10,7 +10,7 @@
 
 import type { Env } from '../types';
 import { getSessionToken } from '../lib/session-cookie';
-import { validateSession } from '../lib/session';
+import { validateSession, sessionsValidAfter } from '../lib/session';
 import { log } from '../lib/logger';
 
 export async function handleAuthSession(request: Request, env: Env): Promise<Response> {
@@ -23,7 +23,7 @@ export async function handleAuthSession(request: Request, env: Env): Promise<Res
     );
   }
 
-  const check = await validateSession(env.WKRP_KV, token);
+  const check = await validateSession(env.WKRP_KV, token, Date.now(), sessionsValidAfter(env));
   if (!check.ok && check.reason === 'unavailable') {
     return Response.json(
     { ok: false, error: 'Please try again in a moment.', code: 'SESSION_UNAVAILABLE' },

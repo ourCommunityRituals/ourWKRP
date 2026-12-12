@@ -9,7 +9,7 @@
  */
 
 import type { Env } from '../types';
-import { getSession } from '../lib/kv-storage';
+import { readSession } from '../lib/session';
 import { getSessionToken } from '../lib/session-cookie';
 import { extractBrandId } from '../lib/brand';
 import { log } from '../lib/logger';
@@ -27,7 +27,7 @@ export async function handleExportTracks(request: Request, env: Env): Promise<Re
   if (!token) {
     return Response.json({ ok: false, error: 'Authentication required' }, { status: 401 });
   }
-  const session = await getSession(env.WKRP_KV, token);
+  const session = await readSession(env, token);
   if (!session) {
     return Response.json({ ok: false, error: 'Session expired' }, { status: 401 });
   }

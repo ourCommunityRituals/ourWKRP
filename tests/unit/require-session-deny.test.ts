@@ -10,6 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../src/lib/session', () => ({
   validateSession: vi.fn(async () => ({ ok: false, reason: 'a-reason-nobody-handles' })),
+  sessionsValidAfter: () => undefined,
 }));
 
 import { requireSession } from '../../src/lib/require-session';

@@ -11,7 +11,8 @@
 import type { Env } from '../types';
 import { getValidAccessToken } from '../auth/token-refresh';
 import { syncContributor } from '../spotify/sync-engine';
-import { getSession, getLastSync } from '../lib/kv-storage';
+import { getLastSync } from '../lib/kv-storage';
+import { readSession } from '../lib/session';
 import { log, logError } from '../lib/logger';
 import { getSessionToken } from '../lib/session-cookie';
 
@@ -38,7 +39,7 @@ export async function handleSync(request: Request, env: Env): Promise<Response> 
     );
   }
 
-  const session = await getSession(env.WKRP_KV, sessionToken);
+  const session = await readSession(env, sessionToken);
   if (!session) {
     log('SYNC_INVALID_SESSION', { userId });
     return Response.json(

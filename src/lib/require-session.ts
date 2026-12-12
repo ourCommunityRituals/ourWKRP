@@ -7,7 +7,7 @@
 
 import type { Env, SessionData } from '../types';
 import { getSessionToken } from './session-cookie';
-import { validateSession } from './session';
+import { validateSession, sessionsValidAfter } from './session';
 
 export async function requireSession(
   request: Request,
@@ -21,7 +21,7 @@ export async function requireSession(
     );
   }
 
-  const check = await validateSession(env.WKRP_KV, token);
+  const check = await validateSession(env.WKRP_KV, token, Date.now(), sessionsValidAfter(env));
   if (!check.ok && check.reason === 'unavailable') {
     return Response.json(
     { ok: false, error: 'Please try again in a moment.', code: 'SESSION_UNAVAILABLE' },

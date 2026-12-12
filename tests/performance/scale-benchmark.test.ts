@@ -230,7 +230,7 @@ describe('Scale Benchmarks', () => {
       // Simulate session
       (env.WKRP_KV as ReturnType<typeof mockKV>).put(
         'wkrp:session:dj-token',
-        JSON.stringify({ userId: 'dj-1', name: 'DJ Test', gen: 'founder', brand_id: 'wkrp' }),
+        JSON.stringify({ userId: 'dj-1', name: 'DJ Test', gen: 'founder', brand_id: 'wkrp', createdAt: Date.now(), lastSeenAt: Date.now() }),
       );
 
       const sessionCookie = 'wkrp_session=dj-token';
@@ -374,7 +374,7 @@ describe('Scale Benchmarks', () => {
       // Mock session
       (env.WKRP_KV as ReturnType<typeof mockKV>).put(
         'wkrp:session:export-token',
-        JSON.stringify({ userId: 'curator-1', name: 'Curator', gen: 'founder', brand_id: 'wkrp' }),
+        JSON.stringify({ userId: 'curator-1', name: 'Curator', gen: 'founder', brand_id: 'wkrp', createdAt: Date.now(), lastSeenAt: Date.now() }),
       );
 
       const start = performance.now();
@@ -397,7 +397,7 @@ describe('Scale Benchmarks', () => {
 
       (env.WKRP_KV as ReturnType<typeof mockKV>).put(
         'wkrp:session:export-token',
-        JSON.stringify({ userId: 'curator-1', name: 'Curator', gen: 'founder', brand_id: 'wkrp' }),
+        JSON.stringify({ userId: 'curator-1', name: 'Curator', gen: 'founder', brand_id: 'wkrp', createdAt: Date.now(), lastSeenAt: Date.now() }),
       );
 
       const start = performance.now();

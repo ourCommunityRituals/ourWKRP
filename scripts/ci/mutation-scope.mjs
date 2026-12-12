@@ -100,6 +100,8 @@ export const MUTATION_PATHS = Object.freeze([
   'tests/unit/require-session-deny.test.ts',
   'tests/unit/roles.test.ts',
   'tests/unit/session-cookie.test.ts',
+  'tests/unit/session-cutoff.test.ts',
+  'tests/unit/session-one-check.test.ts',
   'tests/unit/session.test.ts',
   'tests/integration/session-stock-conditions.test.ts',
   'tests/unit/skin-schemas.test.ts',
