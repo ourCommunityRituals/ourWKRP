@@ -93,3 +93,9 @@ mkdir -p "$TARGET_PARENT"
 rm -rf "$TARGET_PARENT/ui"
 cp -r "$WS_CACHE/packages/ui" "$TARGET_PARENT/ui"
 echo "[stage] @ocr/ui (hub $REF) available at $TARGET_PARENT/ui"
+
+# @ocr/floor: the one count floor (hub PR 122). Same pin, same ancestry check.
+[ -d "$WS_CACHE/packages/floor" ] || fail "pinned hub has no @ocr/floor" "hub commit $REF has no packages/floor."
+rm -rf "$TARGET_PARENT/floor"
+cp -r "$WS_CACHE/packages/floor" "$TARGET_PARENT/floor"
+echo "[stage] @ocr/floor (hub $REF) available at $TARGET_PARENT/floor"

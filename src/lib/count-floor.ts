@@ -25,44 +25,27 @@
  * through `roundForPublish`.
  */
 
-/** Uniform K. Mirrors OSE's CORRIDOR_MAP_MIN_COUNT; keep the two in step. */
-export const COUNT_FLOOR = 5;
+// The shared core lives in @ocr/floor (one K, one rounding rule for every product).
+// OW keeps only what is its own: bucket lists, text and the wire formatters below.
+import {
+  COUNT_FLOOR,
+  PUBLISH_ROUNDING,
+  applyCountFloor,
+  floorTotalOfParts,
+  publishCount,
+  roundForPublish,
+  type FlooredCount,
+} from '@ocr/floor';
 
-export interface FlooredCount {
-  /** The exact count when >= floor; null when suppressed. */
-  count: number | null;
-  /** True when the true count is below the floor (0..floor-1). */
-  suppressed: boolean;
-  /** The floor applied (echoed so clients render "below N" without hardcoding). */
-  floor: number;
-}
-
-/** Every published count is rounded down to a multiple of this (mirrors OSE's PUBLISH_ROUNDING). */
-export const PUBLISH_ROUNDING = COUNT_FLOOR;
-
-/** A count rounded down to a multiple of PUBLISH_ROUNDING (12 → 10). One argument, so it can go to `.map`. */
-export function roundForPublish(n: number): number {
-  const v = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-  return v - (v % PUBLISH_ROUNDING);
-}
-
-/**
- * The published form of a count: withheld under the floor exactly as
- * `applyCountFloor` withholds it, rounded down to a multiple of 5 from the
- * floor up. The gate is the exact value, so 5 to 9 publish as 5.
- */
-export function publishCount(raw: number, floor: number = COUNT_FLOOR): FlooredCount {
-  const floored = applyCountFloor(raw, floor);
-  if (floored.count === null) return floored;
-  return { ...floored, count: roundForPublish(floored.count) };
-}
-
-/** Apply the uniform floor to a single count (exact; the gate). */
-export function applyCountFloor(raw: number, floor: number = COUNT_FLOOR): FlooredCount {
-  const n = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  if (n < floor) return { count: null, suppressed: true, floor };
-  return { count: n, suppressed: false, floor };
-}
+export {
+  COUNT_FLOOR,
+  PUBLISH_ROUNDING,
+  applyCountFloor,
+  floorTotalOfParts,
+  publishCount,
+  roundForPublish,
+  type FlooredCount,
+};
 
 /**
  * Drop sub-K rows from a bucket list (OSE-683/711 pattern).
@@ -89,27 +72,6 @@ export function sumContributingBuckets<T>(
     const n = countOf(r);
     return n >= floor ? sum + n : sum;
   }, 0);
-}
-
-/**
- * Floor a total published beside its parts (drop before sum, OSE-683; the same
- * rule as OSE's floorTotalOfParts).
- *
- * Each part is floored first and a part under the floor adds nothing; the sum
- * of the parts that cleared is then floored again. With parts 6 and 3 the total
- * is 6, never 9, so the total minus the listed parts cannot give back the 3.
- * Parts that are each under the floor never add up to a published total
- * (3 + 3 is withheld, not 6).
- */
-export function floorTotalOfParts(
-  parts: readonly (number | null | undefined)[],
-  floor: number = COUNT_FLOOR
-): FlooredCount {
-  let sum = 0;
-  // Each part is rounded as it is published, so the total agrees with the
-  // parts listed beside it and is itself a multiple of 5 (7 and 8 → 5 + 5 = 10).
-  for (const part of parts) sum += publishCount(part ?? 0, floor).count ?? 0;
-  return publishCount(sum, floor);
 }
 
 /**

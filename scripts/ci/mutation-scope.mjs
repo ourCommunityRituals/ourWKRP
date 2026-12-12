@@ -82,6 +82,7 @@ export const MUTATION_PATHS = Object.freeze([
   'tests/security/security-headers.test.ts',
   'tests/security/vanity-slug-security.test.ts',
   'tests/unit/admin-auth.test.ts',
+  'tests/unit/count-floor-parity.test.ts',
   'tests/unit/count-floor.test.ts',
   'tests/unit/crypto.test.ts',
   'tests/unit/cursor.test.ts',
