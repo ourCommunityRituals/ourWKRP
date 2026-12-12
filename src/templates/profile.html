@@ -8,6 +8,8 @@
   <style>.stats-row{gap:12px;padding:20px}.section{padding:16px 20px;border-top:1px solid var(--border)}.section-title{font-size:.85rem}#portfolio-error{margin-bottom:10px;font-size:.85rem}@media(min-width:720px){.skin-cols-2{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.skin-cols-2>.skin-wide{grid-column:1/-1}}</style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main">
   <!-- Loading State -->
   <div id="loading-view" class="loading" data-testid="loading-view">
     <div class="spinner"></div>
@@ -24,7 +26,7 @@
   <div id="profile-view" class="hidden content-wrap" data-testid="profile-view">
     <div class="profile-header" data-testid="profile-header">
       <div class="profile-avatar" id="profile-avatar" data-testid="profile-avatar"></div>
-      <div class="profile-name" id="profile-name" data-testid="profile-name"></div>
+      <h1 class="profile-name" id="profile-name" data-testid="profile-name"></h1>
       <div class="profile-type hidden" id="profile-type" data-testid="profile-type"></div>
       <div id="profile-roles" class="profile-roles" data-testid="profile-roles"></div>
       <div class="profile-slug hidden" id="profile-slug" data-testid="profile-slug"></div>
@@ -132,6 +134,7 @@
     </nav>
     <!-- music:end -->
   </div>
+  </main>
 
   <!-- music:start -->
   <!-- Genre Discovery Popup -->
