@@ -1,0 +1,51 @@
+schema_version: 1
+# One file says what every OW page must meet. tests/unit/page-contract.test.ts reads it.
+# Method for the gaps below: raw template text under src/templates, counted 11 Dec 2026
+# (grep for <h1, <main, skip-link). Proposed to move to the hub so OSE and OW share one copy (OW-268).
+rules:
+  one_h1:          { text: "exactly one h1 in the page", checked_by: "tests/unit/page-contract.test.ts" }
+  main_landmark:   { text: "exactly one main element with id main", checked_by: "tests/unit/page-contract.test.ts" }
+  skip_link:       { text: "a skip link to #main (the hub page frame has it since hub PR 126)", checked_by: "tests/unit/page-contract.test.ts" }
+  lang:            { text: "html lang is set", checked_by: "tests/unit/page-contract.test.ts" }
+  touch_44:        { text: "every button and link target is at least 44 px high", checked_by: "tests/playwright/mobile-workability.spec.ts" }
+  no_raw_hex:      { text: "no raw hex colour; tokens only", checked_by: "the hub design check (check-spoke-styles.mjs, .ocr-design-check.json)" }
+  no_outside_host: { text: "no script, image or font from a host outside the allowlist", checked_by: "tests/security (CSP and cors specs)" }
+  one_screen:      { text: "each tab fits one phone screen without scrolling", checked_by: "tests/playwright/mobile-workability.spec.ts" }
+products:
+  ow:
+    brand: ow
+    pages:
+      - id: catalog
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: connect
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: create
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: dashboard
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: import
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: live
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host]
+        known_gaps: [{ rule: one_h1, story: OW-268 }, { rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: look
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: privacy
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: profile
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: one_h1, story: OW-268 }, { rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
+      - id: qr-poster
+        rules: [one_h1, main_landmark, lang, no_raw_hex, no_outside_host, skip_link, touch_44]
+        known_gaps: [{ rule: one_h1, story: OW-268 }, { rule: main_landmark, story: OW-268 }]
+        excused: [{ rule: skip_link, why: "print page: no keyboard use" }, { rule: touch_44, why: "print page: no touch targets" }]
+      - id: stats
+        rules: [one_h1, main_landmark, skip_link, lang, touch_44, no_raw_hex, no_outside_host, one_screen]
+        known_gaps: [{ rule: main_landmark, story: OW-268 }, { rule: skip_link, story: OW-268 }]
