@@ -11,14 +11,14 @@
 | Migrations | 17 | `ls migrations` |
 | Template entries | 12 (incl. `connect-legacy.html.archive`) | `ls src/templates` |
 | Workflows | 9 | `ls .github/workflows` |
-| Test files / `it`+`test` blocks | 165 / 1,683 | regex over `tests/*`, static, skips and `.each` counted once |
+| Test files / `it`+`test` blocks | 166 / 1,708 | per-layer grep, method in `CLAUDE.md` section 3 |
 | Security-tier invariant files | 26 match "invariant"; 24 have `.invariant.` in the name | `ls tests/security` |
 
-By layer (files / blocks): unit 75/869, security 47/506, integration 22/181, e2e 11/62, contract 3/34, fuzz 4/17, performance 2/13, playwright 1/1.
+By layer (files / blocks): unit 75/878, security 47/515, integration 22/188, e2e 11/62, contract 4/34, fuzz 4/17, performance 2/13, playwright 1/1.
 
 ## Stale text elsewhere
 
-`CLAUDE.md` section 3 says about 1,131 blocks in 116 files (13 Nov), about 54 routes, 9 templates. Current: 1,683 / 165, 60, 12.
+`CLAUDE.md` section 3 says about 1,131 blocks in 116 files (13 Nov), about 54 routes, 9 templates. Current: 1,708 / 166, 60, 12 (fixed in the CLAUDE.md counts PR).
 
 ## State by role (what is true now)
 

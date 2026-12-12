@@ -16,10 +16,10 @@
 | 30 | honesty_lexicon | partial | lexicon facet inside `count-floor.invariant.spec.ts` | the facet cites "#27 wording"; the brain's lexicon is #30. Number drift in OW's spec |
 | 11, 12 | (retired) | retired | none needed | none |
 
-## Brain drift found (brain side, for the owner)
+## Brain notes (for the owner)
 
-- **#7 aggregate_only_reporting** lists only `ose` in `applies_to`, but OW enforces a floor of 5 on the named side (`count-floor.invariant.spec.ts`). Either add wkrp or record that the OW floor is a separate rule.
-- **#9 tenant_isolation** lists `oaw`, not `wkrp`. OW has `brand_id` on contributors; whether #9 should apply is a decision, not a finding.
+- **#7 aggregate_only_reporting** lists only `ose`, and that is correct: it guards SharedReport projections of anonymous ids, which OW does not have. OW's floor of 5 is a separate, named-side rule enforced by `count-floor.invariant.spec.ts`. No brain change proposed (an earlier draft of this file called it drift; that was wrong).
+- **#9 tenant_isolation** lists `oaw`, not `wkrp`. OW has `brand_id` on contributors; whether #9 should apply is the owner's decision, not a finding.
 - **#1 anonymous_id** is not applicable: OW is the named side.
 
 ## OW specs the brain does not name (24 + 2 = 26 files, minus those above)

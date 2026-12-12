@@ -8,8 +8,8 @@
 - **CodeQL is default setup only.** Advanced CodeQL steps in `ci.yml` clash with it (S0 error). Locked by `no-advanced-codeql.invariant.spec.ts`.
 - **Hub pin is merged-only.** `.ocr-hub-ref` must be a commit on hub `main`; the design-check baseline may only shrink (`--base-config`).
 - **Sessions:** 30 days absolute, 7 days idle (`src/lib/session.ts`).
-- **Named side, floored counts.** Floor 5; a withheld count reads in words, never 0. Brain invariant #7 lists only OSE in `applies_to`, though OW enforces the floor (see `INVARIANT-MAP.md`).
+- **Named side, floored counts.** Floor 5; a withheld count reads in words, never 0. The floor is OW's own rule, not brain #7 (see `INVARIANT-MAP.md`).
 - **Spotify audio features** can be unavailable (deprecated endpoint). Result carries `ok`, `partial` or `unavailable`.
 - **Secrets** live in Doppler only; public config in `wrangler.toml` `[vars]`.
 - **Standing orders** (staging is the environment of record; three tries then stop; one owner per PR) are in `CLAUDE.md` sections 7 and 8.
-- **`CLAUDE.md` section 3 counts are stale.** See `ROLE-STATE.md` for the 2026-12-12 re-measure. Not edited here: `CLAUDE.md` is a governance file and gets its own reviewed PR.
+- **`CLAUDE.md` section 3 counts** were re-measured on 2026-12-12 in their own reviewed PR.

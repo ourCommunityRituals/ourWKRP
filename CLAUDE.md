@@ -37,7 +37,7 @@ One self-contained Cloudflare Worker serves frontend HTML + Spotify backend API.
 ```
 src/
 ├── index.ts                 # Worker entry point
-├── router.ts                # Route dispatcher (~54 branches — its header comment is the canonical route table)
+├── router.ts                # Route dispatcher (60 route lines in its header comment, which is the canonical route table)
 ├── types.ts                 # Env, Contributor, Track, Playlist types
 ├── html.d.ts                # TypeScript HTML import declarations
 ├── auth/
@@ -57,7 +57,7 @@ src/
 │   ├── kv-storage.ts        # KV helpers (wkrp:* keys)
 │   ├── cors.ts              # CORS headers
 │   └── logger.ts            # Verbose structured logging
-└── templates/               # 9 templates, all mobile-first, per-request CSP nonces
+└── templates/               # 12 entries (one is the archived connect-legacy), mobile-first, per-request CSP nonces
     ├── connect.html          # Screen 1+2 (name entry + optional Spotify)
     ├── catalog.html          # Screen 3 (loading -> browse/filter)
     ├── create.html           # Playlist builder
@@ -77,7 +77,7 @@ Every template links `/ui.css` (served by `router.ts` via `serveCss` from `@ocr/
 ### The music switch (OW-224)
 One `[vars]` setting, `MUSIC_ENABLED`, in `src/lib/music-switch.ts`. With `"off"` (staging and production), every music route answers the router's own 404 before dispatch, and pages swap their `music:` marked blocks for their `music-off:` blocks. It replaced the 2026-11-23 `SPOTIFY_AND_DJ` switch. The router's header comment is the route table the switch is tested against (`tests/unit/music-switch.test.ts`): a new route there is closed unless that test names it as kept. CI runs the Tier-1 page smoke with music on and with music off. Full list of what closes and what stays: [docs/music-switch.md](docs/music-switch.md).
 
-### Endpoints (core subset — see `src/router.ts` header for the full ~54-route table)
+### Endpoints (core subset — see `src/router.ts` header for the full 60-line route table)
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | /health | Health check |
@@ -108,20 +108,20 @@ One `[vars]` setting, `MUSIC_ENABLED`, in `src/lib/music-switch.ts`. With `"off"
 
 ## 3. Testing
 
-Counts below are a static count of `it()`/`test()` blocks (incl. `.each`/`.skip`/`.only`) per `tests/<layer>/`, measured 2026-09-10 (OSE-1292 / F14). Run the suites for the authoritative collected count; these are the order-of-magnitude ground truth, not a hand-maintained guess.
+Counts below are a static count of `it()`/`test()` blocks (incl. `.each`/`.skip`/`.only`) per `tests/<layer>/`, re-measured 2026-12-12 at 9406fbb (OW-242). Method per layer: `grep -rhE "^\s*(it|test)(\.each|\.skip|\.only)?[(`\[]" tests/<layer> | wc -l` for blocks, and the same with `-l` for files. Run the suites for the authoritative collected count; these are the order-of-magnitude ground truth, not a hand-maintained guess.
 
 | Layer | Tool | Count (blocks / files) |
 |-------|------|-------|
-| Unit | Vitest | ~553 / 51 |
-| Security | Vitest | ~371 / 30 |
-| Integration | Vitest | ~90 / 9 |
-| E2E | Playwright | ~48 / 13 (the Tier-1 page smoke runs twice in CI: music on and music off) |
-| Contract | Vitest (Pact-style) | ~28 / 3 |
-| Fuzz / Property | Vitest (fast-check) | ~18 / 4 |
-| Performance | Vitest + k6 | ~13 / 2 (+ k6 scenarios) |
-| Mobile workability | Playwright | ~2 / 1 |
+| Unit | Vitest | 878 / 75 |
+| Security | Vitest | 515 / 47 |
+| Integration | Vitest | 188 / 22 |
+| E2E | Playwright | 62 / 11 (the Tier-1 page smoke runs twice in CI: music on and music off) |
+| Contract | Vitest (Pact-style) | 34 / 4 |
+| Fuzz / Property | Vitest (fast-check) | 17 / 4 |
+| Performance | Vitest + k6 | 13 / 2 (+ k6 scenarios) |
+| Mobile workability | Playwright | 1 / 1 |
 
-**≈1,131 `it`/`test` blocks across 116 files** — plus k6 load scripts, Bruno API contract collections (`bruno/wkrp-api`, ex-Newman), and the Python `level0_security.py` gate. (Re-measured 2026-11-13 during the OW security/testing audit; the 2026-09-10 figures of ~873 / ~84 were stale, chiefly in unit and security.)
+**1,708 `it`/`test` blocks across 166 files** (sum of the rows above; the 2026-11-13 figure was ≈1,131 / 116) — plus k6 load scripts, Bruno API contract collections (`bruno/wkrp-api`, ex-Newman), and the Python `level0_security.py` gate. (Re-measured 2026-11-13 during the OW security/testing audit; the 2026-09-10 figures of ~873 / ~84 were stale, chiefly in unit and security.)
 
 ### Invariant enforcement (how the shared constitution binds WKRP)
 
