@@ -20,7 +20,7 @@ Status is read from each ADR's own Status line on 2026-12-12. Evidence is the OW
 | OCR-docs ADR-009 | Proposed | Web UI verification skill | `.claude/skills/verify-web-ui/SKILL.md` line 20 | none |
 | OCR-docs ADR-012 §3 (deploy keys in a separate Doppler project) | **Proposed** | Deploy token lives in `ourwkrp-deploy`, rotated every 90 days | `CLAUDE.md` line 168, `ci.yml` line 499, `scripts/ops/rotate-deploy-keys.mjs` | `tests/security/deploy-token-wiring.invariant.test.ts` |
 
-**Finding:** OW treats ADR-012 §3 as decided and enforces it, but the ADR still says Proposed. The owner should either accept §3 in OCR-docs or tell OW it is provisional.
+**Owner ruling (2026-12-12, decision card):** keep ADR-012 Proposed. OW runs §3 provisionally, enforced by `deploy-token-wiring.invariant.test.ts`, until the whole ADR is accepted in OCR-docs.
 
 ## OCR-docs ADRs that matter to OW but no OW file cites
 
